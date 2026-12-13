@@ -85,6 +85,35 @@ path, then replay the counterexample without restarting shrink exploration.
 Changes to native arbitraries, mapping code, or application behavior must update
 the consumer identity. Replay records are not cryptographically authenticated.
 
+When maintaining a durable regression, save evidence for the concrete counterexample
+separately. If the arbitrary or mapper changes but its identity is accidentally left
+unchanged, the same seed and path can still fail with **different** fixture data.
+Given a `checkouts` arbitrary, a `chargesExactly` predicate, and their `identity`,
+pass verification options to check the returned counterexample against the evidence:
+
+```ts
+import { captureFixture } from '@mimlet/core';
+import { checkFixtureProperty, replayFixtureProperty } from '@mimlet/fast-check';
+
+const original = checkFixtureProperty(checkouts, chargesExactly, { identity, seed: 42 });
+if (original.replay && original.details.counterexample) {
+  // Store this capture alongside, not inside, original.replay if it is safe to retain.
+  const expectedSignature = captureFixture(original.details.counterexample[0]);
+  replayFixtureProperty(checkouts, chargesExactly, original.replay, identity, {
+    expectedSignature,
+    signature: captureFixture,
+  });
+}
+```
+
+Both replay helpers accept a synchronous `signature` callback, including one that
+selects only the fields the regression cares about. The comparison happens **after**
+fast-check runs the predicate. A mismatch or absence of a failing counterexample throws
+`PROPERTY_REPLAY` without printing either signature. If the property now passes, run the
+saved concrete case directly to see whether it is fixed. Legacy calls and the replay
+record format are unchanged. This check is not authentication; an explicit
+`captureFixture` can contain raw fixture values, so store it only where appropriate.
+
 These wrappers use ordinary fast-check seed/path replay. Advanced model-based
 commands and `gen` have additional replay requirements; use their native replay
 APIs rather than assuming that a generic seed/path record captures them. See the
