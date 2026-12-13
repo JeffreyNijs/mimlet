@@ -25,7 +25,7 @@
   },
   "mimlet": {
     "testedPeers": {
-      "effect": ">=4.0.0 <=4.0.1"
+      "effect": ">=4.0.0 <=4.2.1"
     }
   },
   "repository": {
