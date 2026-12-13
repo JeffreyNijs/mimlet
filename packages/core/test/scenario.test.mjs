@@ -832,3 +832,79 @@ describe('selected scenario outputs', () => {
     });
   });
 });
+
+describe('composed scenario fragments', () => {
+  const accounts = () =>
+    createScenario({ name: 'accounts' })
+      .node('customer', [], (_, run) => ({ id: run.integer(1, 1000000), name: 'Ada' }))
+      .node('account', ['customer'], ({ customer }) => ({ customerId: customer.id, active: true }));
+
+  it('shares independently declared nodes as patchable dependencies in two hosts', () => {
+    const shared = accounts()
+      .trait('inactive-account', {
+        account: (_, { customer }) => ({ customerId: customer.id, active: false }),
+      })
+      .patch('customer', { name: 'Grace' });
+    const ledger = createScenario({ name: 'ledger' })
+      .node('journal', [], () => 'general')
+      .include(shared)
+      .node('invoice', ['account', 'journal'], ({ account, journal }) => ({
+        customerId: account.customerId,
+        journal,
+      }));
+    const support = createScenario({ name: 'support' })
+      .node('queue', [], () => 'incoming')
+      .include(shared)
+      .node('ticket', ['customer', 'queue'], ({ customer, queue }) => ({
+        customerId: customer.id,
+        queue,
+      }));
+    const expected = shared.build(session());
+    assert.deepEqual(ledger.build(session()).customer, expected.customer);
+    assert.deepEqual(support.build(session()).customer, expected.customer);
+    assert.deepEqual(ledger.describe().traits, ['inactive-account']);
+    assert.equal(ledger.build(session()).account.active, false);
+    assert.deepEqual(ledger.patch('customer', { id: 42 }).buildOnly(['invoice'], session()), {
+      invoice: { customerId: 42, journal: 'general' },
+    });
+    assert.deepEqual(support.buildOnly(['ticket'], session()), {
+      ticket: { customerId: expected.customer.id, queue: 'incoming' },
+    });
+    assert.deepEqual(shared.build(session()), expected);
+    assert.throws(() => ledger.trait('inactive-account', {}), { code: 'SCENARIO_CONFLICT' });
+  });
+
+  it('rejects duplicate nodes, duplicate traits, budgets, and unrecognized fragments before execution', () => {
+    let ran = false;
+    const root = createScenario().node('x', [], () => (ran = true));
+    assert.throws(() => root.include(root), { code: 'SCENARIO_DEFINITION', node: 'x' });
+    assert.throws(() => root.include({ build: root.build }), { code: 'SCENARIO_DEFINITION' });
+    assert.throws(() => createScenario({ maxNodes: 1 }).include(accounts()), {
+      code: 'SCENARIO_DEFINITION',
+    });
+    assert.throws(() => root.trait('same', {}).include(accounts().trait('same', {})), {
+      code: 'SCENARIO_CONFLICT',
+    });
+    assert.equal(ran, false);
+  });
+
+  it('keeps scopes in nested and async fragments and invokes them in dependency order', async () => {
+    const visited = [];
+    const upstream = accounts().node('remote', ['customer'], async ({ customer }) => {
+      await setImmediate();
+      visited.push('remote');
+      return customer.id;
+    });
+    const middle = createScenario({ name: 'middle' }).include(upstream);
+    const outer = createScenario({ name: 'outer' })
+      .node('shell', [], () => visited.push('shell'))
+      .include(middle)
+      .node('output', ['remote', 'shell'], ({ remote }) => (visited.push('output'), remote));
+    const saved = session().snapshot();
+    const shared = await upstream.buildAsync(restoreSession(saved, identity));
+    visited.length = 0;
+    const result = await outer.buildOnlyAsync(['output'], restoreSession(saved, identity));
+    assert.deepEqual(result, { output: shared.customer.id });
+    assert.deepEqual(visited, ['shell', 'remote', 'output']);
+  });
+});
