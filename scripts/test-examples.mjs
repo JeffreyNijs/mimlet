@@ -14,6 +14,8 @@ await withPackedConsumer(fixture, async ({ temporary, consumerCompiler, run }) =
     new URL('../examples/recipes.test.mjs', import.meta.url),
     `${temporary}/recipes.test.mjs`
   );
+  // Run the guide's exact source under its documented Node entry point.
+  await cp(`${temporary}/recipes/first-fixture.ts`, `${temporary}/fixture.test.mjs`);
   await writeFile(
     `${temporary}/tsconfig.json`,
     JSON.stringify({
@@ -38,9 +40,13 @@ await withPackedConsumer(fixture, async ({ temporary, consumerCompiler, run }) =
     .filter((name) => name.endsWith('-test.js'))
     .sort()
     .map((name) => `compiled/${name}`);
-  execFileSync(process.execPath, ['--test', 'shop.test.mjs', 'recipes.test.mjs', ...recipeTests], {
-    cwd: temporary,
-    stdio: 'inherit',
-    timeout: 30_000,
-  });
+  execFileSync(
+    process.execPath,
+    ['--test', 'shop.test.mjs', 'recipes.test.mjs', 'fixture.test.mjs', ...recipeTests],
+    {
+      cwd: temporary,
+      stdio: 'inherit',
+      timeout: 30_000,
+    }
+  );
 });
