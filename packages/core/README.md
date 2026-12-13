@@ -217,6 +217,29 @@ const lost = crm.patch('deal', (deal) => ({ ...deal, status: 'lost' }));
 lost.build().summary.status; // 'lost': dependent nodes see the patched value
 ```
 
+**Preview:** `buildOnly()` and `buildOnlyAsync()` are not available in
+`@mimlet/core@0.1.0-beta.8`. On that version, use `build()` or `buildAsync()`
+and pick the outputs you need; all branches will still run.
+
+Use `buildOnly()` when a test needs an output from a shared recipe but not its other branches:
+
+```ts
+import { createScenario } from '@mimlet/core';
+
+const checkout = createScenario()
+  .node('customer', [], () => ({ id: 'customer-1' }))
+  .node('invoice', ['customer'], ({ customer }) => ({ customerId: customer.id, total: 25 }))
+  .node('recommendations', [], () => ['shipping-upgrade']);
+
+const { invoice } = checkout.buildOnly(['invoice']);
+// customer runs as a prerequisite; recommendations does not run.
+```
+
+Only requested outputs are returned; shared prerequisites run once, in declaration order. The
+selected nodes and their prerequisites use the same session scopes as a full build. A fresh session
+with the same seed reproduces their scoped values; a reused session advances only the streams the
+selection actually uses. Use `buildOnlyAsync()` when the recipe has asynchronous nodes.
+
 A patcher receives `(value, dependencies, session)` and returns a value of the node's type. Patches run in order after the node's factory, override or trait; a later override or trait replaces the node and its patches.
 
 A failed node throws a `ScenarioError` (`SCENARIO_EXECUTION`) whose message names the node, the step that failed and the cause's message, on one line and cut at 200 characters, for example `Scenario node "deal" failed in patch 1: A patch of deal returned a plain object in place of a Deal instance; ...`. The original error stays in `cause`.

@@ -40,11 +40,12 @@ test.beforeEach(async ({ page, browserName, baseURL }, info) => {
   });
   try {
     let response;
+    const destination = new URL('/', baseURL).href;
+    const ready = page.getByRole('button', { name: 'Generate fixtures', exact: true });
     if (browserName === 'firefox') {
       // Repeated runs captured HTTP 200 + all load events while the driver-issued
       // goto promise stayed pending. Browser-initiated navigation has no expected
       // navigation id to become stuck. Observe the actual response and ready UI.
-      const destination = new URL('/', baseURL).href;
       [response] = await Promise.all([
         page.waitForResponse(
           (result) =>
@@ -56,16 +57,18 @@ test.beforeEach(async ({ page, browserName, baseURL }, info) => {
           globalThis.location.assign(url);
         }, destination),
       ]);
-      await expect.poll(() => page.url()).toBe(destination);
     } else {
       response = await page.goto('/', { waitUntil: 'commit' });
     }
     expect(response.status()).toBe(200);
     expect(response.headers()['cross-origin-opener-policy']).toBe('same-origin');
     expect(response.headers()['content-security-policy']).toBeTruthy();
-    await expect(
-      page.getByRole('button', { name: 'Generate fixtures', exact: true })
-    ).toBeEnabled();
+    await expect(ready).toBeEnabled();
+    if (browserName === 'firefox') {
+      // Firefox can render the new document while the driver still reports the old URL.
+      // Assert the address of the document that owns the actual ready UI instead.
+      expect(await ready.evaluate((button) => button.ownerDocument.URL)).toBe(destination);
+    }
   } catch (error) {
     // Node-side observations remain available when the test deadline prevents
     // further browser calls. Do not swallow the failure or print fixture values.
