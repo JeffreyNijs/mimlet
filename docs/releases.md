@@ -49,6 +49,19 @@ passed to `tests/vendor-versions.json` with its registry `resolved` and `integri
 update `mimlet.testedPeers`, and run `pnpm test:vendors <adapter>`. A new major of a
 library always needs a reviewed adapter change and a new peer range.
 
+### JSON Schema provider updates
+
+The built-in JSON Schema replay identity includes the exact `json-schema-faker`
+and `ajv` versions. The workspace check rejects stale runtime identity metadata
+when either dependency moves. Before changing the identity, review the impact
+on saved sessions and seeded fixtures. Keep existing replay records as
+compatibility evidence; do not rewrite them to conceal a behavior change. For
+example, `json-schema-faker` 0.6.4 changes the continuation of a published beta.8
+conditional-schema checkpoint even if the reported provider string stays the
+same. The [packed replay fixture](../tests/compatibility/json-schema/historical-replay.test.mjs)
+keeps that 0.6.3 sequence reproducible. To replay old records after a provider
+change, use the original pinned toolkit and provider versions.
+
 ## Distribution tags
 
 Each package's `publishConfig.tag` decides the npm dist-tag it is published with.
