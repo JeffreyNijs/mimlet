@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-beta.9
+
+### Patch Changes
+
+- b8cc636: Use the default generator cache setting when Deno denies access to the optional `MIMLET_GENERATOR_CACHE` environment variable. Automatic generation does not need to request environment access, and callers can still configure the cache explicitly.
+- Updated dependencies [14e2c9c]
+  - @mimlet/core@0.1.0-beta.9
+
 ## 0.1.0-beta.8
 
 ### Patch Changes
