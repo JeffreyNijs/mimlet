@@ -217,9 +217,8 @@ const lost = crm.patch('deal', (deal) => ({ ...deal, status: 'lost' }));
 lost.build().summary.status; // 'lost': dependent nodes see the patched value
 ```
 
-**Preview:** `buildOnly()` and `buildOnlyAsync()` are not available in
-`@mimlet/core@0.1.0-beta.8`. On that version, use `build()` or `buildAsync()`
-and pick the outputs you need; all branches will still run.
+`buildOnly()` and `buildOnlyAsync()` are available starting in `@mimlet/core@0.1.0-beta.9`.
+On beta.8, use `build()` or `buildAsync()` and pick the outputs you need; all branches will still run.
 
 Use `buildOnly()` when a test needs an output from a shared recipe but not its other branches:
 

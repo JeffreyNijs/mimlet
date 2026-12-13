@@ -7,15 +7,15 @@ or open the tested recipe source links below.
 <!-- /github-only -->
 
 The dedicated `@mimlet/zod` and `@mimlet/arktype` packages are published in
-`0.1.0-beta.8` on npm's `latest` tag. Existing Standard Schema and Standard JSON
+`0.1.0-beta.9` on npm's `latest` tag. Existing Standard Schema and Standard JSON
 Schema entry points remain supported. Install the adapter you use, with its tested peer:
 
 ```sh
 # Zod, including Zod Mini
-npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.6
+npm install --save-dev @mimlet/zod@0.1.0-beta.9 zod@4.6.6
 
 # ArkType
-npm install --save-dev @mimlet/arktype@0.1.0-beta.8 arktype@2.2.7
+npm install --save-dev @mimlet/arktype@0.1.0-beta.9 arktype@2.2.7
 ```
 
 ## Zod: typed input, native output

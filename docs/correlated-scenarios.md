@@ -62,9 +62,8 @@ ordinary builders can be composed inside nodes.
 
 ## Build only the outputs a test needs
 
-**Next beta preview.** `buildOnly()` and `buildOnlyAsync()` are not in the published
-`@mimlet/core@0.1.0-beta.8`. This recipe runs against the packed source checkout with
-`pnpm test:examples`.
+`buildOnly()` and `buildOnlyAsync()` are available in `@mimlet/core@0.1.0-beta.9`
+and newer. This recipe runs against the packed checkout with `pnpm test:examples`.
 
 A billing unit test needs the invoice and its order, but the shared integration
 recipe also creates an archive record. Requesting the order and invoice builds their

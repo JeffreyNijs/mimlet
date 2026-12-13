@@ -15,8 +15,8 @@ for inline examples, or follow the tested recipe source links below.
 
 ## Install the beta
 
-The coordinated beta is published on npm: `@mimlet/*` packages at `0.1.0-beta.8` on
-the `latest` tag, alongside `hey-api-builders@3.0.0-beta.8` on `next`. Pin matching versions
+The coordinated beta is published on npm: `@mimlet/*` packages at `0.1.0-beta.9` on
+the `latest` tag, alongside `hey-api-builders@3.0.0-beta.9` on `next`. Pin matching versions
 when reproducing fixtures or generated clients. The existing Hey API `latest` tag
 remains on v2.
 
@@ -33,7 +33,7 @@ generated builder files, sessions, or scenarios to create a validated fixture.
 ### Zod 4
 
 ```sh
-npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.6
+npm install --save-dev @mimlet/zod@0.1.0-beta.9 zod@4.6.6
 ```
 
 Save this as `fixture.test.mjs` and run `node --test fixture.test.mjs`. Node
@@ -52,7 +52,7 @@ supply, [use an explicit factory](#when-generation-needs-your-help). See
 ### TypeBox
 
 ```sh
-npm install --save-dev @mimlet/core@0.1.0-beta.8 @mimlet/typebox@0.1.0-beta.8 typebox@1.3.34
+npm install --save-dev @mimlet/core@0.1.0-beta.9 @mimlet/typebox@0.1.0-beta.9 typebox@1.3.34
 ```
 
 This example uses modern TypeBox. It is the same source compiled and executed
@@ -74,7 +74,7 @@ it once beside the test, then create the variations you need. No builder file or
 code-generation step is required:
 
 ```sh
-npm install --save-dev @mimlet/core@0.1.0-beta.8 @mimlet/zod@0.1.0-beta.8 zod@4.6.6
+npm install --save-dev @mimlet/core@0.1.0-beta.9 @mimlet/zod@0.1.0-beta.9 zod@4.6.6
 ```
 
 <!-- recipe:fluent -->
@@ -118,7 +118,7 @@ In a separate test project, install the core and TypeBox adapter tarballs togeth
 ```sh
 npm init -y
 npm pkg set type=module
-npm install /absolute/path/to/checkout/release/mimlet-core-0.1.0-beta.8.tgz /absolute/path/to/checkout/release/mimlet-typebox-0.1.0-beta.8.tgz typebox@1.3.34
+npm install /absolute/path/to/checkout/release/mimlet-core-0.1.0-beta.9.tgz /absolute/path/to/checkout/release/mimlet-typebox-0.1.0-beta.9.tgz typebox@1.3.34
 ```
 
 Replace the absolute paths with the checkout you built. Add only the adapters you
