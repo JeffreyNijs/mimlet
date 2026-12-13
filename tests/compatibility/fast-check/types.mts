@@ -9,6 +9,7 @@ import {
   checkFixtureProperty,
   checkFixturePropertyAsync,
   replayFixtureProperty,
+  replayFixturePropertyAsync,
 } from '@mimlet/fast-check';
 declare function expectType<T>(value: T): void;
 const identity = { fingerprint: 'fixture/v1', provider: 'test@1' };
@@ -57,7 +58,24 @@ checkFixtureProperty(input, async () => true, { identity, seed: 1 });
 expectType<Promise<unknown>>(
   checkFixturePropertyAsync(input, async () => true, { identity, seed: 1 })
 );
-if (result.replay) replayFixtureProperty(input, () => true, result.replay, identity);
+if (result.replay) {
+  replayFixtureProperty(input, () => true, result.replay, identity);
+  replayFixtureProperty(input, () => true, result.replay, identity, {
+    expectedSignature: '42',
+    signature: (value) => String(value.age),
+  });
+  expectType<Promise<unknown>>(
+    replayFixturePropertyAsync(input, async () => true, result.replay, identity, {
+      expectedSignature: '42',
+      signature: ({ age }) => String(age),
+    })
+  );
+  replayFixtureProperty(input, () => true, result.replay, identity, {
+    expectedSignature: '42',
+    // @ts-expect-error Verification callbacks are synchronous, even when the predicate is async.
+    signature: async ({ age }) => String(age),
+  });
+}
 
 // An explicit defaultSession lets builds omit the session that seeds each sample.
 const defaulted = fromArbitrary(input, {

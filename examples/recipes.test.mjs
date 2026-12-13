@@ -1,4 +1,7 @@
 import * as fc from 'fast-check';
+import { z } from 'zod';
+import { captureFixture } from '@mimlet/core';
+import { replayFixtureProperty } from '@mimlet/fast-check';
 import {
   manualCheckout,
   checkManualCheckoutRegression,
@@ -211,6 +214,65 @@ test('the fix passes the saved checkout regression independently of seed/path re
   singleUnit.lines[0].quantity = 1;
   assertCheckoutRelationships(singleUnit);
   assert.equal(buggyCheckoutTotal(singleUnit), expectedCheckoutTotal(singleUnit));
+});
+
+test('checkout evidence distinguishes generator drift from a concrete case that still runs', async () => {
+  const saved = JSON.parse(await readFile('recipes/checkout-regression.json', 'utf8'));
+  const replay = saved.replay.replay;
+  const wrongCharge = (checkout) =>
+    buggyCheckoutTotal(checkout) === expectedCheckoutTotal(checkout);
+  const original = replayFixtureProperty(nativeCheckouts, wrongCharge, replay, replay.identity, {
+    expectedSignature: captureFixture(saved.checkout),
+    signature: captureFixture,
+  });
+  assert.deepEqual(original.details.counterexample, [saved.checkout]);
+
+  // Simulate a fixture mapper edit that changed charges but forgot to bump the identity.
+  const newPrice = (item) => ({ ...item, unitPriceCents: item.unitPriceCents + 1 });
+  const edited = nativeCheckouts.map((checkout) => ({
+    ...checkout,
+    items: checkout.items.map(newPrice),
+    lines: checkout.lines.map(newPrice),
+  }));
+  const unchecked = replayFixtureProperty(edited, wrongCharge, replay, replay.identity);
+  assert(unchecked.details.failed);
+  const changed = unchecked.details.counterexample[0];
+  assertCheckoutRelationships(changed);
+  assert.equal(buggyCheckoutTotal(changed), 2);
+  assert.equal(expectedCheckoutTotal(changed), 4);
+  assert.throws(
+    () =>
+      replayFixtureProperty(edited, wrongCharge, replay, replay.identity, {
+        expectedSignature: captureFixture(saved.checkout),
+        signature: captureFixture,
+      }),
+    { code: 'PROPERTY_REPLAY', message: /does not match the saved signature/ }
+  );
+  // The concrete regression still catches the original bug, independently of the edited mapper.
+  assertCheckoutRelationships(saved.checkout);
+  assert.equal(buggyCheckoutTotal(saved.checkout), 1);
+  assert.equal(checkoutTotal(saved.checkout), saved.expectedTotalCents);
+});
+
+test('a tightened checkout contract rejects old evidence without silently changing it', async () => {
+  const saved = JSON.parse(await readFile('recipes/checkout-regression.json', 'utf8'));
+  const quantityContract = (minimum) => {
+    const item = z.object({ quantity: z.number().int().min(minimum) });
+    return z.object({ items: z.array(item), lines: z.array(item) });
+  };
+  // The old arbitrary admitted quantities from one. The new contract requires three.
+  assert.equal(quantityContract(1).safeParse(saved.checkout).success, true);
+  const changed = quantityContract(3).safeParse(saved.checkout);
+  assert.equal(changed.success, false);
+  assert.deepEqual(
+    changed.error.issues.map((issue) => issue.path),
+    [
+      ['items', 0, 'quantity'],
+      ['lines', 0, 'quantity'],
+    ]
+  );
+  assert.equal(saved.checkout.items[0].quantity, 2);
+  assert.equal(saved.checkout.lines[0].quantity, 2);
 });
 
 test('checkout replay rejects malformed or incompatible records', () => {
