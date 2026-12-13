@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { expect, expectTypeOf, it } from 'vitest';
 import type * as z from 'zod/v4/core';
 import * as api from './fixtures/zod-crm.gen.js';
+import oldAddressSession from './fixtures/zod-4.4.3-address-session.js';
+import { restoreSession, SessionReplayError } from '../../packages/core/src/index.js';
 import { fromZod, fromZodAsync, zodAdapter } from '../../packages/zod/src/index.js';
 import type { ZodOptions } from '../../packages/zod/src/index.js';
 
@@ -14,9 +16,9 @@ const distinct = representable.filter(
 const digest = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
 
-// Recorded before generation became lazy and shared between builders: the generator
-// identity of each schema and a digest of the values its builders produce. Neither may
-// change when the expensive preparation moves.
+// Track generator identities and value digests for the pinned Zod release. Changes
+// to the converter can change fingerprints and samples; the historical replay check
+// below makes the compatibility boundary explicit.
 it('generates the same values and identities for a generated API', async () => {
   const values: Record<string, string> = {};
   for (const [name, schema] of distinct) {
@@ -53,6 +55,17 @@ it('generates the same values and identities for a generated API', async () => {
     }
   }
   expect(values).toMatchSnapshot();
+});
+
+it('rejects a saved replay after the Zod converter changes the input schema', () => {
+  // Captured with @mimlet/zod beta.8 and Zod 4.4.3. The old converter used anyOf
+  // for the nullable box; the patched converter emits a union in the type field.
+  const snapshot = oldAddressSession;
+  const { identity } = zodAdapter(api.zAddress).generation();
+  expect(identity.fingerprint).not.toBe(snapshot.settings.fingerprint);
+  expect(identity.provider).toBe(snapshot.settings.provider);
+  expect(identity.configuration).toBe(snapshot.settings.configuration);
+  expect(() => restoreSession(snapshot, identity)).toThrow(SessionReplayError);
 });
 
 it('builds the empty responses and shares generators between operation aliases', () => {

@@ -33,7 +33,7 @@ export const demo = {
 /** A copyable first fixture. The code block is rendered from this tested recipe. */
 export const quickstart = {
   recipe: 'zod',
-  install: `npm install --save-dev @mimlet/zod@${identity.releaseVersion} zod@4.6.5`,
+  install: `npm install --save-dev @mimlet/zod@${identity.releaseVersion} zod@4.6.6`,
   run: 'node fixture.mts',
   output: "{ name: 'Ada', age: '42' } { name: 'Ada', age: 42 }",
 };

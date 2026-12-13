@@ -3,7 +3,7 @@
 Introduced in the coordinated toolkit `0.1.0-alpha.1` train.
 
 Native builders for **Zod 4**, including Zod Mini. The peer range accepts Zod
-`>=4.3.0 <5`; each release from 4.3.0 through 4.6.5 is tested. Input and output types come
+`>=4.6.6 <5`; 4.6.6 and 4.6.7 are tested. Input and output types come
 from the original schema. Automatic generation uses its input JSON Schema;
 validation, transforms, defaults and codecs remain native Zod operations.
 The dependency-free core remains separate.
@@ -17,12 +17,12 @@ Releases, including betas, are published on npm's `latest` tag. Pin exact versio
 when you need to reproduce fixtures; see [Getting started](https://jeffreynijs.github.io/mimlet/guide/getting-started.html).
 
 ```sh
-npm install --save-dev @mimlet/zod zod@4.6.5
+npm install --save-dev @mimlet/zod zod@4.6.6
 ```
 
-Zod 4.6.5 is the newest tested version. The supported range is `>=4.3.0 <5`, so a
+Zod 4.6.7 is the newest tested version. The supported range is `>=4.6.6 <5`, so a
 newer Zod 4 release installs; `mimlet doctor` reports it as `PEER_VERSION_UNTESTED`
-until it is tested. Newer versions usually work; pin `zod@4.6.5` when you need a
+until it is tested. Newer versions usually work; pin `zod@4.6.6` when you need a
 tested setup.
 
 ## Builders

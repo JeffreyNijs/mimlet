@@ -60,7 +60,7 @@ it once beside the test, then create the variations you need. No builder file or
 code-generation step is required:
 
 ```sh
-npm install --save-dev @mimlet/core@0.1.0-beta.8 @mimlet/zod@0.1.0-beta.8 zod@4.6.5
+npm install --save-dev @mimlet/core@0.1.0-beta.8 @mimlet/zod@0.1.0-beta.8 zod@4.6.6
 ```
 
 <!-- recipe:fluent -->

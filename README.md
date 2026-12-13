@@ -69,7 +69,7 @@ and opt-in cloning avoid accidentally shared nested fixture data.
 For Zod 4, start with the native adapter (no Hey API or code generation required):
 
 ```sh
-npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.5
+npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.6
 ```
 
 ```ts

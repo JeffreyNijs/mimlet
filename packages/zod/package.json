@@ -21,11 +21,11 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "zod": ">=4.3.0 <5"
+    "zod": ">=4.6.6 <5"
   },
   "mimlet": {
     "testedPeers": {
-      "zod": ">=4.3.0 <=4.6.5"
+      "zod": ">=4.6.6 <=4.6.7"
     }
   },
   "repository": {
@@ -64,6 +64,6 @@
     "standard-schema"
   ],
   "devDependencies": {
-    "zod": "4.4.3"
+    "zod": "4.6.6"
   }
 }

@@ -19,7 +19,7 @@ to run the examples.
 Each example is a short JavaScript program with ES module imports. It can import from:
 
 - `@mimlet/core`, for builders, `fluent()`, scenarios and sessions
-- `@mimlet/zod`, with `zod` 4.6.5
+- `@mimlet/zod`, with `zod` 4.6.6
 - `@mimlet/valibot`, with `valibot` 1.5.0
 - `@mimlet/json-schema`
 
@@ -57,7 +57,7 @@ Install the beta packages you need, then continue with
 [correlated scenarios](correlated-scenarios.md).
 
 ```sh
-npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.5
+npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.6
 ```
 
 For JSON Schema documents on your own machine, the
