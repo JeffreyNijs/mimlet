@@ -105,8 +105,23 @@ describe('Effect native adapter', () => {
     );
     assert.equal(fromEffectFactory(schema, (n) => String(n)).buildValidated(42), 42);
     assert.throws(
+      () => effectAdapter(schema).encode(42),
+      (e) => e === failure
+    );
+    assert.throws(() => effectAdapter(S.Int).encode(0.5), S.isSchemaError);
+    assert.throws(
       () => fromEffect(schema).build(session()),
       (e) => e === failure
+    );
+  });
+  it('preserves a native encoder defect returned through Effect.die', () => {
+    const defect = new Error('one-way encoder effect');
+    const schema = S.String.pipe(
+      S.decodeTo(S.String, ST.transformEffect({ decode: E.succeed, encode: () => E.die(defect) }))
+    );
+    assert.throws(
+      () => effectAdapter(schema).encode('input'),
+      (error) => error === defect
     );
   });
   it('retains async custom factory arguments and validation', async () => {

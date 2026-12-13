@@ -1,5 +1,22 @@
 # @mimlet/zod
 
+## 0.1.0-beta.9
+
+### Minor Changes
+
+- 02ca655: Import `fromZodFactory` and `fromZodFactoryAsync` from `@mimlet/zod/factory` when you supply the input yourself. This entry point uses native Zod validation without loading the JSON Schema generator. The existing root imports and install dependencies are unchanged.
+
+### Patch Changes
+
+- 75e4f90: Require Zod 4.6.6 or newer in the Zod 4 line to avoid the affected versions in GHSA-mrhx-c7xc-m3w5. Update the Zod installation before upgrading the adapter.
+
+  Some generated JSON Schemas change shape with the newer Zod converter. If the schema fingerprint changes, Mimlet rejects old generator replays rather than returning a different result under the same identity. Keep the concrete counterexample, or reproduce it with the original lockfile.
+
+- Updated dependencies [b8cc636]
+- Updated dependencies [14e2c9c]
+  - @mimlet/json-schema@0.1.0-beta.9
+  - @mimlet/core@0.1.0-beta.9
+
 ## 0.1.0-beta.8
 
 ### Patch Changes

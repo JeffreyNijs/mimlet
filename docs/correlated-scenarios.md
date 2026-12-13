@@ -1,5 +1,17 @@
 # Correlated scenarios
 
+Start with a plain fixture function if a single test or suite owns the whole
+setup. If the test is about what happens before or after a request resolves,
+keep that order explicit in the test. A scenario can supply the data, but it
+does not replace the test's timing or assertions.
+
+Reach for a scenario when several tests reuse the same relationships and need
+different parts of the setup. For example, two suites might both build a
+customer, their orders, and the order lines. If one test changes the customer,
+derive the order references from the customer node instead of updating each
+record by hand. See the [plain factory and scenario comparison](checkout-comparison.md)
+for a case where either works.
+
 A scenario is an immutable dependency graph of fixture factories. Nodes are
 registered in dependency order, with both TypeScript and runtime checks against
 missing, duplicate, self, or forward dependencies. That deliberately prevents
@@ -47,6 +59,27 @@ frozen, but values are not copied: relationships intentionally preserve identity
 Treat dependency values as input and do not mutate them from dependent factories.
 Factories remain responsible for fresh values; `cloneFixture`, `withFactory`, and
 ordinary builders can be composed inside nodes.
+
+## Build only the outputs a test needs
+
+`buildOnly()` and `buildOnlyAsync()` are available in `@mimlet/core@0.1.0-beta.9`
+and newer. This recipe runs against the packed checkout with `pnpm test:examples`.
+
+A billing unit test needs the invoice and its order, but the shared integration
+recipe also creates an archive record. Requesting the order and invoice builds their
+customer prerequisite once. It does not initialize archive configuration, which may
+be unavailable in the unit test. The archive integration test uses the same recipe
+with test configuration and keeps the full build.
+
+<!-- recipe:scenario-selection-test -->
+
+[View the tested billing scenario source](../examples/recipes/scenario-selection-test.ts).
+
+Select **outputs to return**, not every dependency the factories need. Factories in
+that dependency chain still run in declaration order, with the same per-node session
+scopes as a full build. Use `buildOnlyAsync()` if the scenario has async nodes. Keep
+using `build()` or `buildAsync()` when the test needs the whole graph or should fail
+if any branch cannot be set up.
 
 ## Overrides and traits
 

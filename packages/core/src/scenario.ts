@@ -44,6 +44,18 @@ type MayBeAsync<T> = unknown extends T
     : true;
 type Either<A extends boolean, B extends boolean> = true extends A | B ? true : false;
 type Names<T> = Extract<keyof T, string>;
+// A name is guaranteed only if at least one tuple slot can contain that name alone.
+// A variable array (or a union in a slot) does not promise to request every possible key.
+type DefinitelySelected<K, N> = K extends readonly [infer Head, ...infer Tail]
+  ? [Head] extends [N]
+    ? true
+    : DefinitelySelected<Tail, N>
+  : false;
+type Selected<T, K extends readonly Names<T>[]> = {
+  [N in K[number] as DefinitelySelected<K, N> extends true ? N : never]: T[N];
+} & {
+  [N in K[number] as DefinitelySelected<K, N> extends true ? never : N]?: T[N];
+};
 type Add<T, N extends string, V> = {
   [K in keyof T | N]: K extends N ? V : K extends keyof T ? T[K] : never;
 };
@@ -157,6 +169,13 @@ interface ScenarioOperations<T extends object, Async extends boolean, D> {
   ): Scenario<T, Either<Async, MayBeAsync<ReplacementResult<P>>>, D>;
   /** Without a session, uses a fresh `createTestSession()` (seed 1) for this call. */
   buildAsync(session?: GenerationSession): Promise<T>;
+  /** Build only these outputs and their transitive prerequisites. The result contains only the
+   * requested nodes. Required factories still run in declaration order, with their usual scopes.
+   */
+  buildOnlyAsync<const K extends readonly Names<T>[]>(
+    names: K,
+    session?: GenerationSession
+  ): Promise<Selected<T, K>>;
   /** Without a session, the items share one fresh `createTestSession()`. */
   buildListAsync<N extends number>(count: N, session?: GenerationSession): Promise<BuiltList<T, N>>;
   describe(): ScenarioDescription;
@@ -175,6 +194,11 @@ export type Scenario<
     : {
         /** Without a session, uses a fresh `createTestSession()` (seed 1) for this call. */
         build(session?: GenerationSession): T;
+        /** Synchronous counterpart to buildOnlyAsync(). */
+        buildOnly<const K extends readonly Names<T>[]>(
+          names: K,
+          session?: GenerationSession
+        ): Selected<T, K>;
         /** Without a session, the items share one fresh `createTestSession()`. */
         buildList<N extends number>(count: N, session?: GenerationSession): BuiltList<T, N>;
       });
@@ -326,6 +350,46 @@ function makeScenario(definition: Definition) {
     }
     return index;
   };
+  const selection = (names: readonly string[]) => {
+    if (!Array.isArray(names)) {
+      fail('Requested scenario outputs must be an array of node names');
+    }
+    const selected = new Set<string>();
+    for (const name of names) {
+      if (typeof name !== 'string') {
+        fail('Requested scenario outputs must be strings');
+      }
+      if (selected.has(name)) {
+        fail('Duplicate requested scenario output', name);
+      }
+      selected.add(name);
+    }
+    // Dependencies always precede their consumers. One reverse scan expands the
+    // required set and produces the subgraph without recursion or reordering.
+    const required = new Set(selected);
+    const nodes: NodeDefinition[] = [];
+    for (let at = definition.nodes.length - 1; at >= 0 && required.size > 0; at -= 1) {
+      const node = definition.nodes[at];
+      if (!node || !required.delete(node.name)) {
+        continue;
+      }
+      nodes.push(node);
+      for (const dependency of node.dependencies) {
+        required.add(dependency);
+      }
+    }
+    if (required.size > 0) {
+      fail('Requested scenario output names an unknown node', required.values().next().value);
+    }
+    return { selected, nodes: nodes.reverse() };
+  };
+  const project = (selected: ReadonlySet<string>, values: Record<string, unknown>) => {
+    const result: Record<string, unknown> = {};
+    for (const name of selected) {
+      install(result, name, values[name]);
+    }
+    return result;
+  };
   /** The node's frozen dependency container and its scoped session, shared by its patches. */
   const inputs = (
     node: NodeDefinition,
@@ -341,9 +405,9 @@ function makeScenario(definition: Definition) {
       session.scope('scenario', definition.name, 'node', node.name),
     ] as const;
   };
-  const build = (session: GenerationSession = createTestSession()) => {
+  const execute = (nodes: readonly NodeDefinition[], session: GenerationSession) => {
     const values: Record<string, unknown> = {};
-    for (const node of definition.nodes) {
+    for (const node of nodes) {
       let patch: number | undefined;
       try {
         const [dependencies, scoped] = inputs(node, values, session);
@@ -362,9 +426,9 @@ function makeScenario(definition: Definition) {
     }
     return values;
   };
-  const buildAsync = async (session: GenerationSession = createTestSession()) => {
+  const executeAsync = async (nodes: readonly NodeDefinition[], session: GenerationSession) => {
     const values: Record<string, unknown> = {};
-    for (const node of definition.nodes) {
+    for (const node of nodes) {
       let patch: number | undefined;
       try {
         const [dependencies, scoped] = inputs(node, values, session);
@@ -385,6 +449,10 @@ function makeScenario(definition: Definition) {
     }
     return values;
   };
+  const build = (session: GenerationSession = createTestSession()) =>
+    execute(definition.nodes, session);
+  const buildAsync = (session: GenerationSession = createTestSession()) =>
+    executeAsync(definition.nodes, session);
   return Object.freeze({
     node(name: string, dependencies: ReadonlyArray<string>, factory: Factory) {
       validName(name);
@@ -513,6 +581,17 @@ function makeScenario(definition: Definition) {
     },
     build,
     buildAsync,
+    buildOnly(names: readonly string[], session: GenerationSession = createTestSession()) {
+      const { selected, nodes } = selection(names);
+      return project(selected, execute(nodes, session));
+    },
+    async buildOnlyAsync(
+      names: readonly string[],
+      session: GenerationSession = createTestSession()
+    ) {
+      const { selected, nodes } = selection(names);
+      return project(selected, await executeAsync(nodes, session));
+    },
     // List items share one default session, so they continue its streams instead of restarting.
     buildList(count: number, session?: GenerationSession) {
       checkedCount(count, definition.maxListSize);

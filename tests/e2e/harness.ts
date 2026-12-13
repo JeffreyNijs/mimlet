@@ -255,7 +255,7 @@ async function loadGeneratedModule(
  * and evaluates the emitted builder/faker/zod modules. Nothing is mocked.
  */
 export async function generateProject(
-  fixture: string,
+  fixture: string | { document: object; typeAssertions: string },
   buildersConfig: BuildersConfig = {}
 ): Promise<GeneratedProject> {
   const cacheDirectory = join(workspaceDirectory, 'node_modules', '.cache');
@@ -270,8 +270,15 @@ export async function generateProject(
   };
 
   try {
+    const input =
+      typeof fixture === 'string'
+        ? join(fixturesDirectory, fixture)
+        : join(temporaryDirectory, 'contract.json');
+    if (typeof fixture !== 'string') {
+      await writeFile(input, JSON.stringify(fixture.document));
+    }
     await createClient({
-      input: join(fixturesDirectory, fixture),
+      input,
       logs: {
         file: false,
         level: 'silent',
@@ -289,7 +296,9 @@ export async function generateProject(
       ],
     });
 
-    if (fixture === 'openapi-3.1.json' && Object.keys(buildersConfig).length === 0) {
+    if (typeof fixture !== 'string') {
+      await writeFile(join(generatedDirectory, 'contract.acceptance.ts'), fixture.typeAssertions);
+    } else if (fixture === 'openapi-3.1.json' && Object.keys(buildersConfig).length === 0) {
       await writeFile(
         join(generatedDirectory, 'builders.acceptance.ts'),
         `

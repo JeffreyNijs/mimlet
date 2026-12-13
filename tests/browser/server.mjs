@@ -1,6 +1,6 @@
 /**
  * Test-only server exposes a fixed set of packed core ESM files for browser conformance,
- * and the docs sandbox bundles that scripts/test-browser.mjs builds into ./sandbox.
+ * and the browser bundles built by scripts/test-browser.mjs.
  */
 import { startPlayground } from '@mimlet/playground';
 import { createServer } from 'node:http';
@@ -16,6 +16,9 @@ for (const name of await readdir(directory)) {
 }
 for (const name of ['host.js', 'runtime.js']) {
   modules.set(`/sandbox/${name}`, await readFile(new URL(`./sandbox/${name}`, import.meta.url)));
+}
+for (const name of ['factory.js', 'automatic.js']) {
+  modules.set(`/zod/${name}`, await readFile(new URL(`./zod/${name}`, import.meta.url)));
 }
 const sandboxPage = `<!doctype html><html lang="en"><title>Sandbox smoke</title><body><main>Sandbox smoke<div id="frames"></div></main>
 <script type="module">
