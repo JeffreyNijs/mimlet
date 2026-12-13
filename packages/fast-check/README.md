@@ -1,7 +1,7 @@
 # Shrink-aware property fixtures
 
 This optional package accepts `fast-check` `>=4.10.2 <5` with the accompanying
-version-matched Mimlet core; `fast-check@4.10.2` is the tested version, and
+version-matched Mimlet core; `fast-check@4.10.2` and `fast-check@4.11.0` are tested, and
 `mimlet doctor` reports a newer, untested fast-check 4 release as
 `PEER_VERSION_UNTESTED`. Replays name the loaded fast-check version, so they never
 cross fast-check releases. Releases, including betas, are published on npm's

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-beta.9
+
+### Minor Changes
+
+- 14e2c9c: Add `buildOnly()` and `buildOnlyAsync()` for scenarios. Build the requested outputs and their prerequisites without running unrelated fixture branches. The selected nodes retain declaration order and their usual session scopes.
+
 ## 0.1.0-beta.8
 
 ### Minor Changes

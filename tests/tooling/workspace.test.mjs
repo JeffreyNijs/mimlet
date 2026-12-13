@@ -393,7 +393,7 @@ it('publishes every native peer as its supported range and the matrix range as t
     [
       'packages/valibot/package.json',
       (pkg) => {
-        pkg.devDependencies.valibot = '1.6.0';
+        pkg.devDependencies.valibot = '1.999.999';
       },
       /devDependencies\.valibot must be a tested version/,
     ],

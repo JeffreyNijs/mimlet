@@ -13,16 +13,16 @@ executable source of truth.
 | Typed factories      | Core API                               | Inferred values/arguments, sync or async; caller owns generation.                                             | Optional Standard Schema validation; no schema dependency.                                                                |
 | Standard Schema      | v1 interface                           | Any conforming validator plus an input factory.                                                               | Native input/output distinction; sync/async execution and options. Standards acceptance alone is not auto-generation.     |
 | Standard JSON Schema | v1 interface                           | Input conversion plus generation; input/output types retained.                                                | Must also supply Standard Schema to validate native output; opaque refinements can reject generated input.                |
-| TypeBox              | `typebox` 1.3.34                       | Native minimal/default creation with a deterministic fill, complete anyOf-branch selection, custom factories. | Strict checking, root/field Codec handling, named contexts; no lossy JSON conversion.                                     |
+| TypeBox              | `typebox` 1.3.34, 1.4.9                | Native minimal/default creation with a deterministic fill, complete anyOf-branch selection, custom factories. | Strict checking, root/field Codec handling, named contexts; no lossy JSON conversion.                                     |
 | Legacy TypeBox       | `@sinclair/typebox` 0.34.48–0.34.52    | Separate native minimal/default creation with the same fill, and anyOf selection.                             | Native Transform, references, recursion, Date and format cases. Native version semantics are not rewritten.               |
 | Zod                  | 4.6.6–4.6.7                            | Dedicated Zod/Mini builders, input JSON generation and typed factories.                                       | Native parsing/codecs; explicit async path avoids the Standard entry probe.                                               |
-| Valibot              | 1.5.0; converter 1.8.0                 | Native adapter converts synchronous schema input.                                                             | Original parsing/transformations. Async/native-only schemas use a factory with Standard Schema.                           |
+| Valibot              | 1.5.0, 1.6.0; converter 1.8.0          | Native adapter converts synchronous schema input.                                                             | Original parsing/transformations. Async/native-only schemas use a factory with Standard Schema.                           |
 | class-validator      | 0.14.1–0.15.1; class-transformer 0.5.1 | Caller factories typed as the DTO payload; no automatic generation.                                           | The steps of NestJS 11 and 12's `ValidationPipe`, checked against both; sync, or async for async constraints.             |
 | ArkType              | 2.2.5–2.2.7 (2.2.5 through alpha.3)    | Dedicated builders, input JSON generation and native typed factories.                                         | Native morphs/scopes and input checks retained; no private AST dependency.                                                |
-| Effect               | 4.0.0–4.0.1 (3.22.2 through alpha.3)   | Native decoded arbitrary re-encoded as input; sync/async factory escape hatches.                              | Native input/output arbitraries, codecs and Effect 4's own arbitrary engine and shrinking (fast-check 3 through alpha.3). |
+| Effect               | 4.0.0, 4.0.1, 4.2.1                    | Native decoded arbitrary re-encoded as input; sync/async factory escape hatches.                              | Native input/output arbitraries, codecs and Effect 4's own arbitrary engine and shrinking (fast-check 3 through alpha.3). |
 | JSON Schema          | Draft-07, 2019-09, 2020-12             | `json-schema-faker` 0.6.3; explicit versioned alternative providers.                                          | Separate Ajv 8.20.0 validators and ajv-formats 3.0.1; checked output, offline references and bounded attempts.            |
 | Faker                | 10.5.0–10.6.0 (10.5.0 through alpha.3) | Explicit factories, locale fallback and stable named session streams.                                         | Native schemas can validate results; fixed reference dates and versioned replay.                                          |
-| fast-check           | 4.10.2                                 | Native arbitraries, fixture mappings, parameter/scenario shrinking.                                           | Sync/async properties, assertions and replay; arbitrary derivation from every schema is not claimed.                      |
+| fast-check           | 4.10.2, 4.11.0                         | Native arbitraries, fixture mappings, parameter/scenario shrinking.                                           | Sync/async properties, assertions and replay; arbitrary derivation from every schema is not claimed.                      |
 | OpenAPI              | 3.0, 3.1, 3.2                          | Request/response envelope builders and component projection.                                                  | Directional policy, media/status selection and explicit serializers; not a full document validator or HTTP client.        |
 | AsyncAPI             | 2.0–2.6, 3.0–3.1                       | Headers/payload message envelopes.                                                                            | Native dialect selection; message identity and offline references. No broker connection.                                  |
 | GraphQL              | graphql 17.0.2                         | Native inputs and selection-aware output fixtures.                                                            | Original schema rules, custom scalars and bounded recursion; not live resolver execution.                                 |
@@ -159,18 +159,19 @@ Each native adapter has two ranges for its library:
   `npm install` fail with `ERESOLVE` before Mimlet publishes again.
 - The **tested range** is the set of versions that `tests/vendor-versions.json`
   installs one by one and runs the adapter's full conformance suite against. Each
-  adapter publishes it in its `package.json` as `mimlet.testedPeers`.
+  adapter publishes its minimum and maximum in `package.json` as `mimlet.testedPeers`.
+  This interval is a summary, not a claim that every intermediate release was tested.
 
 | Adapter                   | Library             | Supported (peer)  | Tested                |
 | ------------------------- | ------------------- | ----------------- | --------------------- |
 | `@mimlet/zod`             | `zod`               | `>=4.6.6 <5`      | `>=4.6.6 <=4.6.7`     |
-| `@mimlet/valibot`         | `valibot`           | `>=1.5.0 <2`      | `1.5.0`               |
+| `@mimlet/valibot`         | `valibot`           | `>=1.5.0 <2`      | `>=1.5.0 <=1.6.0`     |
 | `@mimlet/arktype`         | `arktype`           | `>=2.2.5 <3`      | `>=2.2.5 <=2.2.7`     |
-| `@mimlet/effect`          | `effect`            | `>=4.0.0 <5`      | `>=4.0.0 <=4.0.1`     |
-| `@mimlet/typebox`         | `typebox`           | `>=1.3.34 <2`     | `1.3.34`              |
+| `@mimlet/effect`          | `effect`            | `>=4.0.0 <5`      | `>=4.0.0 <=4.2.1`     |
+| `@mimlet/typebox`         | `typebox`           | `>=1.3.34 <2`     | `>=1.3.34 <=1.4.9`    |
 | `@mimlet/typebox-legacy`  | `@sinclair/typebox` | `>=0.34.48 <0.35` | `>=0.34.48 <=0.34.52` |
 | `@mimlet/faker`           | `@faker-js/faker`   | `>=10.5.0 <11`    | `>=10.5.0 <=10.6.0`   |
-| `@mimlet/fast-check`      | `fast-check`        | `>=4.10.2 <5`     | `4.10.2`              |
+| `@mimlet/fast-check`      | `fast-check`        | `>=4.10.2 <5`     | `>=4.10.2 <=4.11.0`   |
 | `@mimlet/class-validator` | `class-validator`   | `>=0.14.1 <0.16`  | `>=0.14.1 <=0.15.1`   |
 | `@mimlet/class-validator` | `class-transformer` | `>=0.5.1 <0.6`    | `0.5.1`               |
 

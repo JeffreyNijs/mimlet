@@ -28,13 +28,19 @@
       "adapter": "typebox",
       "dependency": "typebox",
       "minimum": "1.3.34",
-      "maximum": "1.3.34",
-      "range": "1.3.34",
+      "maximum": "1.4.9",
+      "range": ">=1.3.34 <=1.4.9",
       "versions": [
         {
           "version": "1.3.34",
           "resolved": "https://registry.npmjs.org/typebox/-/typebox-1.3.34.tgz",
           "integrity": "sha512-wbnzrXXDW8xEFHDZZs2jo1MkhaYlKAY4FRhpBc1+2LF1fZVBGCXGdLEhA/Z/NBbgzJMFfeM8m7elKPa/+KxaUQ==",
+          "license": "MIT"
+        },
+        {
+          "version": "1.4.9",
+          "resolved": "https://registry.npmjs.org/typebox/-/typebox-1.4.9.tgz",
+          "integrity": "sha512-ZGAzjd4RT7qn4w1XmZ/J9tp8xM3rhBUcdJICsFcDhuGIaptSNJ8wbkvWDmi/1Q5Tt7ci41J2Zo4TWibq5F+tsw==",
           "license": "MIT"
         }
       ]
@@ -227,8 +233,8 @@
       "adapter": "effect",
       "dependency": "effect",
       "minimum": "4.0.0",
-      "maximum": "4.0.1",
-      "range": ">=4.0.0 <=4.0.1",
+      "maximum": "4.2.1",
+      "range": ">=4.0.0 <=4.2.1",
       "versions": [
         {
           "version": "4.0.0",
@@ -241,6 +247,12 @@
           "resolved": "https://registry.npmjs.org/effect/-/effect-4.0.1.tgz",
           "integrity": "sha512-b1VlQG9g8fwxE5QnIZuPoOP/0MsqHJSRKxUijjoM80E5q95FXrX5yWtY5XI8G+GJsBQAVSDbLS458z9a++uVvw==",
           "license": "MIT"
+        },
+        {
+          "version": "4.2.1",
+          "resolved": "https://registry.npmjs.org/effect/-/effect-4.2.1.tgz",
+          "integrity": "sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==",
+          "license": "MIT"
         }
       ]
     },
@@ -249,13 +261,27 @@
       "adapter": "valibot",
       "dependency": "valibot",
       "minimum": "1.5.0",
-      "maximum": "1.5.0",
-      "range": "1.5.0",
+      "maximum": "1.6.0",
+      "range": ">=1.5.0 <=1.6.0",
       "versions": [
         {
           "version": "1.5.0",
           "resolved": "https://registry.npmjs.org/valibot/-/valibot-1.5.0.tgz",
           "integrity": "sha512-nil6AkP2TChWL43Z5uJ6GTxX01CUA+g8LWUM+N/rB9NBbkUMaUsi9PUNzlUPgoKASgmx9f7eGOYpJ04/fSa6FQ==",
+          "license": "MIT",
+          "peerDependencies": {
+            "typescript": ">=5"
+          },
+          "peerDependenciesMeta": {
+            "typescript": {
+              "optional": true
+            }
+          }
+        },
+        {
+          "version": "1.6.0",
+          "resolved": "https://registry.npmjs.org/valibot/-/valibot-1.6.0.tgz",
+          "integrity": "sha512-r8Cpu38zehdfONp8KbtWDDAFR3S3sklmSm0hAn61yC5WUKJvMr4LTds+c3kQqkjw4bKliHlo29doqZk0mbiTXQ==",
           "license": "MIT",
           "peerDependencies": {
             "typescript": ">=5"
@@ -273,8 +299,8 @@
       "adapter": "fast-check",
       "dependency": "fast-check",
       "minimum": "4.10.2",
-      "maximum": "4.10.2",
-      "range": "4.10.2",
+      "maximum": "4.11.0",
+      "range": ">=4.10.2 <=4.11.0",
       "versions": [
         {
           "version": "4.10.2",
@@ -310,6 +336,46 @@
                 {
                   "type": "opencollective",
                   "url": "https://opencollective.com/fast-check"
+                }
+              ],
+              "license": "MIT"
+            }
+          }
+        },
+        {
+          "version": "4.11.0",
+          "resolved": "https://registry.npmjs.org/fast-check/-/fast-check-4.11.0.tgz",
+          "integrity": "sha512-V4Uc238rhQOdQlc+Gz7JG6SGBtrWnWL8d/6RyiBeCMcNKMhF6DZ0KkAVHJSyNV5r4lA0PmIpZ6iRpTVoz4qjoA==",
+          "funding": [
+            {
+              "url": "https://github.com/sponsors/dubzzz",
+              "type": "individual"
+            },
+            {
+              "url": "https://opencollective.com/fast-check",
+              "type": "opencollective"
+            }
+          ],
+          "license": "MIT",
+          "dependencies": {
+            "pure-rand": "^8.0.0"
+          },
+          "engines": {
+            "node": ">=12.17.0"
+          },
+          "overlay": {
+            "node_modules/pure-rand": {
+              "version": "8.4.2",
+              "resolved": "https://registry.npmjs.org/pure-rand/-/pure-rand-8.4.2.tgz",
+              "integrity": "sha512-vvuOGgcuPJAirlHvuQw1TrOiw7ptaIXXmIbNuiNOY6lNGJJH49PQ1Kj4nd783nPdQhQdicgOjVI2yI/9BD6/Ng==",
+              "funding": [
+                {
+                  "url": "https://github.com/sponsors/dubzzz",
+                  "type": "individual"
+                },
+                {
+                  "url": "https://opencollective.com/fast-check",
+                  "type": "opencollective"
                 }
               ],
               "license": "MIT"
