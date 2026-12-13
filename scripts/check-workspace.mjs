@@ -232,6 +232,26 @@ function checkNativePeers(packages, matrix) {
       fail(`tests/vendor-versions.json: @mimlet/${group.adapter} has no ${group.dependency} peer`);
 }
 
+async function checkJsonSchemaProvider(directory, manifest) {
+  const versions = ['json-schema-faker', 'ajv'].map((name) => {
+    const version = manifest.dependencies?.[name];
+    if (typeof version !== 'string' || !exactVersion.test(version))
+      fail(`${manifest.name}: dependencies.${name} must be an exact version for replay`);
+    return `${name}@${version}`;
+  });
+  const expected = versions.join('+');
+  const file = 'src/provider-identity.ts';
+  const source = await readFile(join(directory, file), 'utf8').catch((error) => {
+    if (error?.code === 'ENOENT') fail(`${manifest.name}: missing ${file}`);
+    throw error;
+  });
+  const declared = /^export const defaultProviderIdentity = '([^'\n]+)';$/m.exec(source)?.[1];
+  if (declared !== expected)
+    fail(
+      `${manifest.name}: ${file} must declare ${expected} (found ${declared ?? 'no identity'}); review saved replay compatibility before changing it`
+    );
+}
+
 export async function readWorkspace(root = resolve(dirname(fileURLToPath(import.meta.url)), '..')) {
   const manifest = await json(join(root, 'package.json'));
   if (manifest.private !== true) fail('the repository root must be private');
@@ -303,6 +323,7 @@ export async function readWorkspace(root = resolve(dirname(fileURLToPath(import.
       if (typeof target !== 'string' || !/^\.\/dist\/[a-zA-Z0-9_-]+\.js$/.test(target))
         fail('invalid executable target');
     }
+    if (pkg.name === '@mimlet/json-schema') await checkJsonSchemaProvider(directory, pkg);
     packages.push({ directory, manifest: pkg });
   }
   const names = new Map(packages.map((item) => [item.manifest.name, item]));
