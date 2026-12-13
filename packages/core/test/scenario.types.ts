@@ -179,3 +179,21 @@ expectType<Promise<string>>(
 namedAsyncCart().build(session);
 // @ts-expect-error An async scenario cannot be declared synchronous.
 const _notSync: Scenario<CartNodes & { external: string }> = asyncCart;
+
+const selected = cart.buildOnly(['total', 'customer'], session);
+expectType<number>(selected.total);
+expectType<string>(selected.customer.name);
+// @ts-expect-error Prerequisites are built but do not appear in the result.
+void selected.lines;
+// @ts-expect-error Selection must name declared nodes.
+cart.buildOnly(['missing']);
+declare const names: readonly ('total' | 'customer')[];
+expectType<number | undefined>(cart.buildOnly(names).total);
+// @ts-expect-error A variable array may not contain the total key at runtime.
+expectType<number>(cart.buildOnly(names).total);
+declare const someName: 'total' | 'customer';
+// @ts-expect-error A union-valued tuple slot does not guarantee either member.
+expectType<number>(cart.buildOnly([someName]).total);
+expectType<Promise<{ total: number }>>(asyncCart.buildOnlyAsync(['total'], session));
+// @ts-expect-error Use the async method on any scenario with async nodes.
+asyncCart.buildOnly(['total'], session);
