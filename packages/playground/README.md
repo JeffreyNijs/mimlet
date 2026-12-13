@@ -33,8 +33,9 @@ this directory. Check the website for current registry availability; releases, i
 
 The UI accepts schema documents and an in-memory reference dictionary. It offers
 minimal, seeded variation, boundary-focused, defaults, examples and realistic profiles;
-explicit dialect selection; replay/next batch; fixture downloads; and saved replay
-import/export. Schema and fixture text is rendered as text, never HTML. It does
+explicit dialect selection; replay/next batch; clipboard copying or a local download
+of generated fixtures; and saved replay import/export. Copying is opt-in and does
+not read from the clipboard. Schema and fixture text is rendered as text, never HTML. It does
 not load native TypeBox/validator JavaScript or executable configuration from a
 file. Use the corresponding library adapters for native schemas and codecs.
 

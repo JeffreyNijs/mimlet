@@ -126,6 +126,75 @@ test('generates, replays and continues a seeded batch using only local requests'
   await page.screenshot({ path: info.outputPath('desktop.png'), fullPage: true });
 });
 
+test('copies exactly the displayed JSON on a keyboard-activated request', async ({ page }) => {
+  const copy = page.getByRole('button', { name: 'Copy fixtures', exact: true });
+  await expect(copy).toBeDisabled();
+  // Observe only the app's write, without granting permissions or using the OS clipboard.
+  await page.evaluate(() => {
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        async writeText(text) {
+          document.body.dataset.clipboardWrite = text;
+        },
+      },
+    });
+  });
+  await submit(page);
+  expect(await page.locator('body').getAttribute('data-clipboard-write')).toBeNull();
+  const requests = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await copy.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Copied fixtures as JSON.');
+  expect(await page.locator('body').getAttribute('data-clipboard-write')).toBe(
+    await page.locator('#output').textContent()
+  );
+  expect(requests).toEqual([]);
+});
+
+test('late clipboard completion leaves the newer batch status intact', async ({ page }) => {
+  await page.evaluate(() => {
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: () =>
+          new Promise((resolve) => {
+            document.body.addEventListener('finish-test-copy', () => resolve(), { once: true });
+          }),
+      },
+    });
+  });
+  await submit(page);
+  await page.getByRole('button', { name: 'Copy fixtures', exact: true }).click();
+  await submit(page, 'Next batch');
+  await page.evaluate(() => document.body.dispatchEvent(new globalThis.Event('finish-test-copy')));
+  await expect(page.getByRole('status')).toContainText('Continued with');
+});
+
+for (const clipboard of ['unavailable', 'denied']) {
+  test(`offers a local download when clipboard access is ${clipboard}`, async ({ page }) => {
+    await page.evaluate((mode) => {
+      Object.defineProperty(globalThis.navigator, 'clipboard', {
+        configurable: true,
+        value:
+          mode === 'unavailable'
+            ? undefined
+            : {
+                async writeText() {
+                  throw new Error('test clipboard denial');
+                },
+              },
+      });
+    }, clipboard);
+    await submit(page);
+    await page.getByRole('button', { name: 'Copy fixtures', exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText(
+      'Could not copy fixtures. Use Save fixtures to download the same JSON.'
+    );
+    await expect(page.getByRole('button', { name: 'Save fixtures', exact: true })).toBeEnabled();
+  });
+}
+
 test('saves fixture and replay JSON, then imports the same batch', async ({ page }) => {
   await page.getByLabel('Profile', { exact: true }).selectOption('random');
   await submit(page);
