@@ -261,6 +261,32 @@ test('homepage demo, quickstart and feedback path resolve below /mimlet/', async
   }
 });
 
+test('package pages use their npm descriptions in search and share metadata', async ({ page }) => {
+  const root = new URL('../../../', import.meta.url);
+  const descriptions = new Set<string>();
+  for (const name of ['zod', 'core']) {
+    const { description } = JSON.parse(
+      await readFile(new URL(`packages/${name}/package.json`, root), 'utf8')
+    ) as { description: string };
+    expect(description.trim(), name).not.toBe('');
+    descriptions.add(description);
+    await page.goto(`packages/${name}.html`);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+      'content',
+      description
+    );
+  }
+  expect(descriptions.size).toBe(2);
+
+  await page.goto('./');
+  const homepageDescription = await page
+    .locator('meta[name="description"]')
+    .getAttribute('content');
+  expect(homepageDescription).toBeTruthy();
+  expect(descriptions.has(homepageDescription ?? '')).toBe(false);
+});
+
 test('brand exports and static discovery metadata are present', async ({ page, request }) => {
   await page.goto('./');
   await expect(page.locator('link[rel="describedby"]')).toHaveAttribute('href', '/mimlet/llms.txt');
