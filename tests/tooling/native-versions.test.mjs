@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { it } from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
 import { readVendorMatrix } from '../../scripts/check-workspace.mjs';
+import { runVendorCanary } from '../../scripts/vendor-canary.mjs';
 
 const root = new URL('../../', import.meta.url);
 const matrix = await readVendorMatrix(fileURLToPath(root));
@@ -39,4 +40,89 @@ it('keeps the canary unprivileged: scheduled or dispatched, read-only and pinned
   for (const action of actions) assert.match(action, /^[a-z0-9-]+\/[a-z0-9-]+@[0-9a-f]{40}$/);
   // The adapter name reaches the shell through the environment, not template expansion.
   assert.match(text, /run: node scripts\/test-vendor-versions\.mjs "\$ADAPTER" --latest/);
+});
+
+function canary(dependency, resolveLatest, check = async () => {}) {
+  const group = matrix.groups.find((entry) => entry.dependency === dependency);
+  assert(group);
+  const reports = [];
+  const warnings = [];
+  const run = () =>
+    runVendorCanary(group, {
+      resolveLatest,
+      check,
+      report: (result) => reports.push(result),
+      warn: (message) => warnings.push(message),
+    });
+  return { run, reports, warnings };
+}
+
+it('reports newer unsupported major and 0.x minor lines without pretending to test them', async () => {
+  for (const [dependency, latest] of [
+    ['arktype', '3.0.4'],
+    ['class-validator', '0.16.0'],
+  ]) {
+    const { run, reports, warnings } = canary(
+      dependency,
+      () => latest,
+      () => {
+        assert.fail('an unsupported native library must not be installed or tested');
+      }
+    );
+    await run();
+    assert.deepEqual(
+      reports.map((report) => report.status),
+      ['outside-supported-range']
+    );
+    assert.equal(reports[0].latest, latest);
+    assert.equal(warnings.length, 1);
+    assert(warnings[0].includes(`${dependency}@${latest} was not tested`));
+  }
+});
+
+it('tests versions inside the published range and reports a supported failure as red', async () => {
+  const failure = new Error('native adapter regression');
+  const { run, reports, warnings } = canary(
+    'effect',
+    () => '4.2.1',
+    (latest) => {
+      assert.equal(latest, '4.2.1');
+      throw failure;
+    }
+  );
+  await assert.rejects(run, (error) => error === failure);
+  assert.deepEqual(
+    reports.map((report) => report.status),
+    ['supported-check-failed']
+  );
+  assert.deepEqual(warnings, []);
+  const success = canary('effect', () => '4.2.1');
+  await success.run();
+  assert.deepEqual(
+    success.reports.map((report) => report.status),
+    ['passed']
+  );
+});
+
+it('fails closed on resolver errors, invalid versions, and a latest tag below the floor', async () => {
+  const resolverFailure = new Error('registry resolution failed');
+  const failure = canary('arktype', () => {
+    throw resolverFailure;
+  });
+  await assert.rejects(failure.run, (error) => error === resolverFailure);
+  assert.deepEqual(failure.reports, []);
+  assert.deepEqual(failure.warnings, []);
+  for (const [latest, expected] of [
+    ['03.0.4', /expected an exact/],
+    ['9007199254740992.0.0', /outside safe integer bounds/],
+    ['3.0.4-rc.1', /expected an exact/],
+    [null, /expected an exact/],
+    [['3.0.4'], /expected an exact/],
+    ['2.2.4', /below the supported floor/],
+  ]) {
+    const { run, reports, warnings } = canary('arktype', () => latest);
+    await assert.rejects(run, expected);
+    assert.deepEqual(reports, []);
+    assert.deepEqual(warnings, []);
+  }
 });

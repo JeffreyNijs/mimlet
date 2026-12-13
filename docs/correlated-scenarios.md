@@ -1,5 +1,17 @@
 # Correlated scenarios
 
+Start with a plain fixture function if a single test or suite owns the whole
+setup. If the test is about what happens before or after a request resolves,
+keep that order explicit in the test. A scenario can supply the data, but it
+does not replace the test's timing or assertions.
+
+Reach for a scenario when several tests reuse the same relationships and need
+different parts of the setup. For example, two suites might both build a
+customer, their orders, and the order lines. If one test changes the customer,
+derive the order references from the customer node instead of updating each
+record by hand. See the [plain factory and scenario comparison](checkout-comparison.md)
+for a case where either works.
+
 A scenario is an immutable dependency graph of fixture factories. Nodes are
 registered in dependency order, with both TypeScript and runtime checks against
 missing, duplicate, self, or forward dependencies. That deliberately prevents
