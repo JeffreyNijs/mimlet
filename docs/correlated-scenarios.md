@@ -48,6 +48,28 @@ Treat dependency values as input and do not mutate them from dependent factories
 Factories remain responsible for fresh values; `cloneFixture`, `withFactory`, and
 ordinary builders can be composed inside nodes.
 
+## Build only the outputs a test needs
+
+**Next beta preview.** `buildOnly()` and `buildOnlyAsync()` are not in the published
+`@mimlet/core@0.1.0-beta.8`. This recipe runs against the packed source checkout with
+`pnpm test:examples`.
+
+A billing unit test needs the invoice and its order, but the shared integration
+recipe also creates an archive record. Requesting the order and invoice builds their
+customer prerequisite once. It does not initialize archive configuration, which may
+be unavailable in the unit test. The archive integration test uses the same recipe
+with test configuration and keeps the full build.
+
+<!-- recipe:scenario-selection-test -->
+
+[View the tested billing scenario source](../examples/recipes/scenario-selection-test.ts).
+
+Select **outputs to return**, not every dependency the factories need. Factories in
+that dependency chain still run in declaration order, with the same per-node session
+scopes as a full build. Use `buildOnlyAsync()` if the scenario has async nodes. Keep
+using `build()` or `buildAsync()` when the test needs the whole graph or should fail
+if any branch cannot be set up.
+
 ## Overrides and traits
 
 `override(name, factory)` substitutes that node before dependents are computed:

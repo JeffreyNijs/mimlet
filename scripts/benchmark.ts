@@ -11,6 +11,7 @@ import {
   captureFixture,
   restoreFixture,
   createScenario,
+  type GenerationSession,
 } from '../packages/core/dist/index.js';
 import { jsonSchemaAdapter } from '../packages/json-schema/dist/index.js';
 import { emitBuilders } from '../packages/codegen/dist/index.js';
@@ -118,6 +119,72 @@ measure('correlated scenario construction', 1000, () => {
   assert.equal(values.at(-1)?.total, 5);
   return values.length;
 });
+// A shared customer fans out into 32 independent four-node branches. Build the
+// fixture graph once; these rows compare execution, not scenario declaration.
+type BenchmarkGraph = {
+  node(
+    name: string,
+    dependencies: readonly string[],
+    factory: (dependencies: Record<string, unknown>, session: GenerationSession) => object
+  ): BenchmarkGraph;
+  build(session: GenerationSession): Record<string, unknown>;
+  buildOnly(names: readonly string[], session: GenerationSession): Record<string, unknown>;
+};
+// Registration order and dependency names are checked by the runtime. The
+// generated node names cannot be enumerated as a compile-time tuple here.
+let branches = createScenario() as unknown as BenchmarkGraph;
+branches = branches.node('customer', [], (_, session) => ({
+  id: session.sequence('customer', 1),
+}));
+for (let branch = 0; branch < 32; branch++) {
+  const order = `order${branch}`;
+  const shipment = `shipment${branch}`;
+  const payment = `payment${branch}`;
+  branches = branches
+    .node(order, ['customer'], ({ customer }) => {
+      assert(customer && typeof customer === 'object' && 'id' in customer);
+      return { customerId: customer.id, amount: 25 + branch };
+    })
+    .node(shipment, [order], (deps) => ({ order: deps[order], ready: true }))
+    .node(payment, [order], (deps) => ({ order: deps[order], paid: true }))
+    .node(`receipt${branch}`, [shipment, payment], (deps) => ({
+      shipment: deps[shipment],
+      payment: deps[payment],
+    }));
+}
+const requested = ['receipt0'] as const;
+const receipt = (built: Record<string, unknown>, customerId: number) => {
+  const value = built.receipt0 as
+    | {
+        payment: { order: { customerId: number; amount: number } };
+        shipment: { order: { customerId: number; amount: number } };
+      }
+    | undefined;
+  assert(value);
+  assert.equal(value.payment.order, value.shipment.order);
+  assert.equal(value.payment.order.customerId, customerId);
+  return value.payment.order.amount;
+};
+const allBranches = () => branches.build(createSession(identity));
+const oneBranch = () => branches.buildOnly(requested, createSession(identity));
+const fullExample = allBranches();
+const selectedExample = oneBranch();
+assert.equal(Object.keys(fullExample).length, 129);
+assert.deepEqual(Object.keys(selectedExample), requested);
+assert.deepEqual(selectedExample.receipt0, fullExample.receipt0);
+for (const [mode, run] of [
+  ['full', allBranches],
+  ['selected', oneBranch],
+] as const) {
+  measure(`build 100 scenario results (${mode}, 129-node graph)`, 100, () => {
+    let total = 0;
+    for (let i = 0; i < 100; i++) {
+      total += receipt(run(), 1);
+    }
+    assert.equal(total, 2500);
+    return total;
+  });
+}
 const schema = {
   type: 'object',
   properties: {
