@@ -81,6 +81,40 @@ console.log(JSON.stringify(configureGeneratorCache()));`;
     );
   });
 
+  it('uses the default only for a recognized Deno permission denial', () => {
+    const read = `import { configureGeneratorCache, jsonSchemaAdapter } from '@mimlet/json-schema';
+class NotCapable extends Error {}
+const failure = CASE;
+DENO
+let reads = 0;
+process.env = new Proxy(process.env, { get(target, key, receiver) {
+  if (key === 'MIMLET_GENERATOR_CACHE') {
+    reads += 1;
+    throw failure;
+  }
+  return Reflect.get(target, key, receiver);
+} });
+try {
+  const value = jsonSchemaAdapter({ type: 'integer', minimum: 7, maximum: 7 }).create();
+  console.log(JSON.stringify({ value, cache: configureGeneratorCache(), reads }));
+} catch (error) {
+  console.log(JSON.stringify({ propagated: error === failure, reads }));
+}`;
+    const deno = 'globalThis.Deno = { errors: { NotCapable } };';
+    const run = (error, host = deno) =>
+      JSON.parse(child(read.replace('CASE', error).replace('DENO', host), {}));
+    assert.deepEqual(run('new NotCapable()'), {
+      value: 7,
+      cache: { maxEntries: 256, entries: 1 },
+      reads: 1,
+    });
+    assert.deepEqual(run('new NotCapable()', ''), { propagated: true, reads: 1 });
+    assert.deepEqual(run("Object.assign(new Error('probe'), { name: 'NotCapable' })"), {
+      propagated: true,
+      reads: 1,
+    });
+  });
+
   it('falls back to a store of its own when the registry is not usable', () => {
     const occupied = `globalThis[Symbol.for('mimlet.generators.v1')] = 'taken';
 const { configureGeneratorCache, jsonSchemaAdapter } = await import('@mimlet/json-schema');
