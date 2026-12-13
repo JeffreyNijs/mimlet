@@ -8,18 +8,14 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
-import {
-  compareVersions,
-  groupSupportedRange,
-  readVendorMatrix,
-  satisfiesPeerRange,
-} from './check-workspace.mjs';
+import { compareVersions, groupSupportedRange, readVendorMatrix } from './check-workspace.mjs';
 import { locateNpm } from './packed-consumer.mjs';
 import { checkPackedFixture } from './test-optional.mjs';
+import { runVendorCanary } from './vendor-canary.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const matrix = await readVendorMatrix(root);
 const args = process.argv.slice(2);
@@ -170,7 +166,6 @@ async function report(name, value) {
   );
 }
 
-let failed = false;
 for (const group of matrix.groups.filter((group) => !selected || group.adapter === selected)) {
   if (
     ![
@@ -198,56 +193,48 @@ for (const group of matrix.groups.filter((group) => !selected || group.adapter =
     'The published tested range must match its conformance matrix'
   );
   if (latest) {
-    const version = JSON.parse(
-      npm(root, 'view', `${group.dependency}@latest`, 'version', '--json')
-    );
-    const result = {
-      dependency: group.dependency,
-      supported,
-      tested: group.range,
-      latest: version,
-    };
-    if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version))
-      throw new Error(`Unexpected latest version for ${group.dependency}`);
-    if (!satisfiesPeerRange(version, supported)) {
-      // npm would refuse this install with ERESOLVE: a new major needs a reviewed adapter release.
-      console.error(
-        `${group.dependency}@${version} is outside the supported peer range ${supported} of @mimlet/${group.adapter}`
-      );
-      await report(reportName('vendor-canary', group), {
-        ...result,
-        status: 'outside-supported-range',
-      });
-      failed = true;
-      continue;
-    }
-    console.log(
-      `Canary: ${group.adapter} with the latest ${group.dependency}@${version} (tested ${group.range})`
-    );
-    await withFixture(
-      group,
-      ({ manifest, lock, closure }) => {
-        manifest.dependencies[group.dependency] = version;
-        lock.packages[''].dependencies[group.dependency] = version;
-        for (const key of closure) delete lock.packages[key];
-      },
-      async (fixture) => {
-        // Resolve the latest release and its own dependencies from the registry; this is a
-        // canary, so nothing here is integrity-pinned by the repository.
-        npm(
-          fixture,
-          'install',
-          '--package-lock-only',
-          '--ignore-scripts',
-          '--no-audit',
-          '--no-fund'
+    await runVendorCanary(group, {
+      resolveLatest: () =>
+        JSON.parse(npm(root, 'view', `${group.dependency}@latest`, 'version', '--json')),
+      check: async (version) => {
+        console.log(
+          `Canary: ${group.adapter} with the latest ${group.dependency}@${version} (tested ${group.range})`
         );
-        const lock = JSON.parse(await readFile(join(fixture, 'package-lock.json'), 'utf8'));
-        assert.equal(lock.packages[`node_modules/${group.dependency}`]?.version, version);
-        await checkPackedFixture(fixture);
-      }
-    );
-    await report(reportName('vendor-canary', group), { ...result, status: 'passed' });
+        await withFixture(
+          group,
+          ({ manifest, lock, closure }) => {
+            manifest.dependencies[group.dependency] = version;
+            lock.packages[''].dependencies[group.dependency] = version;
+            for (const key of closure) delete lock.packages[key];
+          },
+          async (fixture) => {
+            // Resolve the latest release and its own dependencies from the registry; this is a
+            // canary, so nothing here is integrity-pinned by the repository.
+            npm(
+              fixture,
+              'install',
+              '--package-lock-only',
+              '--ignore-scripts',
+              '--no-audit',
+              '--no-fund'
+            );
+            const lock = JSON.parse(await readFile(join(fixture, 'package-lock.json'), 'utf8'));
+            assert.equal(lock.packages[`node_modules/${group.dependency}`]?.version, version);
+            await checkPackedFixture(fixture);
+          }
+        );
+      },
+      report: (result) => report(reportName('vendor-canary', group), result),
+      warn: async (message) => {
+        console.warn(`Native canary notice: ${message}`);
+        if (process.env.GITHUB_STEP_SUMMARY) {
+          await appendFile(
+            process.env.GITHUB_STEP_SUMMARY,
+            `### Native release not yet supported\n\n${message}\n\n`
+          );
+        }
+      },
+    });
     continue;
   }
   const results = [];
@@ -276,4 +263,3 @@ for (const group of matrix.groups.filter((group) => !selected || group.adapter =
     results,
   });
 }
-if (failed) process.exitCode = 1;

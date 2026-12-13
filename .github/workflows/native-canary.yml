@@ -3,7 +3,8 @@ name: Native library canary
 # Weekly check that the newest published release of each native library still works with its
 # adapter. It installs from the registry without integrity pins, so it is an early warning, not a
 # release gate, and it never changes the tested ranges in tests/vendor-versions.json. A failed
-# scheduled run notifies the maintainer through GitHub's default workflow email.
+# scheduled run notifies the maintainer through GitHub's default workflow email. A new upstream
+# line above the published peer range is reported in the job summary, but is not a failed test.
 on:
   schedule:
     - cron: '23 6 * * 1' # Mondays 06:23 UTC

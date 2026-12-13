@@ -97,11 +97,25 @@ function synchronous<A, I>(encode: (value: A) => I): (value: A) => I {
       return encode(value);
     } catch (error) {
       const cause = (error as { readonly cause?: unknown } | null)?.cause;
-      if (Cause.isCause(cause) && Cause.isAsyncFiberError(Cause.squash(cause))) {
-        throw new TypeError(
-          'Native Effect encoding for this schema is asynchronous; use fromEffectAsync',
-          { cause: error }
-        );
+      if (Cause.isCause(cause)) {
+        if (Cause.isAsyncFiberError(Cause.squash(cause))) {
+          throw new TypeError(
+            'Native Effect encoding for this schema is asynchronous; use fromEffectAsync',
+            { cause: error }
+          );
+        }
+        // Effect 4.2 wraps synchronous encoder defects that earlier releases throw directly.
+        // Unwrap only that native single-defect wrapper, not schema errors or composite causes.
+        const [reason] = cause.reasons;
+        if (
+          error instanceof Error &&
+          error.message === 'Sync adapter can only throw schema errors' &&
+          cause.reasons.length === 1 &&
+          reason &&
+          Cause.isDieReason(reason)
+        ) {
+          throw reason.defect;
+        }
       }
       throw error;
     }
