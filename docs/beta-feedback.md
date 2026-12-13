@@ -32,7 +32,7 @@ record compiler versions separately if adapting them in a TypeScript application
 mkdir mimlet-feedback
 cd mimlet-feedback
 npm init -y
-npm install --save-dev @mimlet/core@0.1.0-beta.8 @mimlet/zod@0.1.0-beta.8 @mimlet/fast-check@0.1.0-beta.8 zod@4.6.5 fast-check@4.10.2
+npm install --save-dev @mimlet/core@0.1.0-beta.8 @mimlet/zod@0.1.0-beta.8 @mimlet/fast-check@0.1.0-beta.8 zod@4.6.6 fast-check@4.10.2
 ```
 
 Keep `package-lock.json`. Do not substitute floating tags such as `latest` or `next` in a reproduction.

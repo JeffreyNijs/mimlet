@@ -12,7 +12,7 @@ Schema entry points remain supported. Install the adapter you use, with its test
 
 ```sh
 # Zod, including Zod Mini
-npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.5
+npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.6
 
 # ArkType
 npm install --save-dev @mimlet/arktype@0.1.0-beta.8 arktype@2.2.7

@@ -323,7 +323,7 @@ it('publishes every native peer as its supported range and the matrix range as t
       (pkg) => {
         pkg.mimlet.testedPeers.zod = '>=4.3.0 <=4.7.0';
       },
-      /mimlet\.testedPeers\.zod must be >=4\.3\.0 <=4\.6\.5/,
+      /mimlet\.testedPeers\.zod must be >=4\.6\.6 <=4\.6\.7/,
     ],
     [
       'packages/zod/package.json',

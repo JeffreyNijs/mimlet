@@ -239,7 +239,7 @@ test('homepage demo, quickstart and feedback path resolve below /mimlet/', async
   ).trimEnd();
   expect((await page.locator('.quickstart-code pre code').textContent())?.trimEnd()).toBe(recipe);
   await expect(page.locator('.quickstart-command').first()).toHaveText(
-    'npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.5'
+    'npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.6'
   );
   await expect(page.locator('.alpha-status')).toContainText('Beta 0.1.0-beta.8');
   const feedback = 'https://github.com/JeffreyNijs/mimlet/issues/new?template=beta-feedback.yml';

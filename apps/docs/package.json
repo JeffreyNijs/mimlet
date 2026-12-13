@@ -18,7 +18,7 @@
     "@playwright/test": "1.63.0",
     "@types/node": "22.20.5",
     "typescript": "6.0.3",
-    "vite": "8.3.2",
+    "vite": "8.3.3",
     "vitepress": "1.6.4",
     "vue": "3.5.43",
     "vue-tsc": "3.3.12",
@@ -29,6 +29,6 @@
     "@mimlet/zod": "workspace:*",
     "fast-check": "4.10.2",
     "valibot": "1.5.0",
-    "zod": "4.6.5"
+    "zod": "4.6.6"
   }
 }
