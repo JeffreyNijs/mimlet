@@ -217,6 +217,132 @@ describe('real shrink-aware property integration', () => {
       false
     );
   });
+  it('rejects a different still-failing graph even when its replay identity was not bumped', () => {
+    const inputs = fc.integer({ min: 1, max: 100 });
+    const checkout = (undercharge) =>
+      mapFixtureArbitrary(inputs, (quantity) => ({
+        quantity,
+        customer: { name: 'private-fixture' },
+        invoice: { cents: quantity * 100 - undercharge },
+      }));
+    const correctCharge = ({ quantity, invoice }) => invoice.cents === quantity * 100;
+    const old = checkout(1);
+    const edited = checkout(2);
+    const original = checkFixtureProperty(old, correctCharge, options);
+    assert(original.replay);
+    const verification = {
+      expectedSignature: captureFixture(original.details.counterexample[0]),
+      signature: captureFixture,
+    };
+    assert.deepEqual(Object.keys(original.replay), [
+      'format',
+      'version',
+      'engine',
+      'identity',
+      'seed',
+      'path',
+    ]);
+    assert.deepEqual(
+      replayFixtureProperty(old, correctCharge, original.replay, identity, verification).details
+        .counterexample,
+      original.details.counterexample
+    );
+    const unchecked = replayFixtureProperty(edited, correctCharge, original.replay, identity);
+    assert(unchecked.details.failed);
+    assert.notDeepEqual(unchecked.details.counterexample, original.details.counterexample);
+    assert.throws(
+      () => replayFixtureProperty(edited, correctCharge, original.replay, identity, verification),
+      (error) =>
+        error instanceof PropertyIntegrationError &&
+        error.code === 'PROPERTY_REPLAY' &&
+        /counterexample does not match/.test(error.message) &&
+        !String(error).includes('private-fixture') &&
+        !JSON.stringify(error).includes('private-fixture')
+    );
+  });
+  it('verifies async replay and distinguishes a missing counterexample from changed output', async () => {
+    const original = fc.constant({ value: 42 });
+    const failed = async () => false;
+    const { replay } = await checkFixturePropertyAsync(original, failed, options);
+    const verification = {
+      expectedSignature: '42',
+      signature: ({ value }) => String(value),
+    };
+    assert(
+      (await replayFixturePropertyAsync(original, failed, replay, identity, verification)).details
+        .failed
+    );
+    await assert.rejects(
+      replayFixturePropertyAsync(
+        fc.constant({ value: 43 }),
+        failed,
+        replay,
+        identity,
+        verification
+      ),
+      { code: 'PROPERTY_REPLAY', message: /counterexample does not match/ }
+    );
+    await assert.rejects(
+      replayFixturePropertyAsync(original, async () => true, replay, identity, verification),
+      { code: 'PROPERTY_REPLAY', message: /no failing counterexample/ }
+    );
+    assert.equal(
+      (await replayFixturePropertyAsync(original, async () => true, replay, identity)).details
+        .failed,
+      false
+    );
+  });
+  it('validates evidence configuration and never exposes a signature callback failure', () => {
+    const source = fc.constant(undefined);
+    const { replay } = checkFixtureProperty(source, () => false, options);
+    assert(
+      replayFixtureProperty(source, () => false, replay, identity, {
+        expectedSignature: '',
+        signature: (value) => {
+          assert.equal(value, undefined);
+          return '';
+        },
+      }).details.failed
+    );
+    let ran = false;
+    assert.throws(
+      () =>
+        replayFixtureProperty(
+          source,
+          () => {
+            ran = true;
+            return false;
+          },
+          replay,
+          identity,
+          {
+            expectedSignature: null,
+            signature: () => '',
+          }
+        ),
+      { code: 'PROPERTY_CONFIGURATION' }
+    );
+    assert.equal(ran, false);
+    for (const signature of [
+      () => 3,
+      () => {
+        throw new Error('private-fixture');
+      },
+      async () => {
+        throw new Error('private-fixture');
+      },
+    ]) {
+      assert.throws(
+        () =>
+          replayFixtureProperty(source, () => false, replay, identity, {
+            expectedSignature: '',
+            signature,
+          }),
+        (error) =>
+          error.code === 'PROPERTY_CONFIGURATION' && !String(error).includes('private-fixture')
+      );
+    }
+  });
   it('reports successful runs and exhausted preconditions without fabricating a replay', () => {
     assert.equal(checkFixtureProperty(fc.integer(), () => true, options).details.failed, false);
     assert.equal(checkFixtureProperty(fc.integer(), () => true, options).replay, undefined);

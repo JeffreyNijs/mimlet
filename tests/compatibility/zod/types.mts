@@ -10,6 +10,13 @@ import {
 } from '@mimlet/zod';
 import { createBuilder, createTestSession, fluent } from '@mimlet/core';
 import type { GenerationSession } from '@mimlet/core';
+import {
+  fromZodFactory as nativeFactory,
+  fromZodFactoryAsync as nativeFactoryAsync,
+  type ZodFactoryBuilder as NativeFactoryBuilder,
+  type ZodOptions as NativeFactoryOptions,
+} from '@mimlet/zod/factory';
+import type { ZodOptions } from '@mimlet/zod';
 declare function expectType<T>(value: T): void;
 
 const schema = z.object({ age: z.string() }).transform(({ age }) => ({ age: Number(age) }));
@@ -266,3 +273,23 @@ expectType<Promise<{ id: string }>>(asyncRows.buildValidatedAsync());
 fromZodFactory(z.string(), (session: GenerationSession) => String(session.random())).build();
 // @ts-expect-error A default session would replace an unrelated first argument.
 fromZodFactory(z.string(), (id?: string) => id ?? '', { defaultSession: createTestSession });
+
+expectType<typeof fromZodFactory>(nativeFactory);
+expectType<typeof nativeFactory>(fromZodFactory);
+expectType<typeof fromZodFactoryAsync>(nativeFactoryAsync);
+expectType<typeof nativeFactoryAsync>(fromZodFactoryAsync);
+const makeDate = (time: number, offset = 0) => new Date(time + offset);
+const dateSchema = z.date();
+const nativeFactoryOptions: NativeFactoryOptions = { parseOptions: { reportInput: true } };
+expectType<ZodOptions>(nativeFactoryOptions);
+const factoryDate = nativeFactory(dateSchema, makeDate, nativeFactoryOptions);
+expectType<ZodFactoryBuilder<typeof dateSchema, typeof makeDate>>(factoryDate);
+expectType<NativeFactoryBuilder<typeof dateSchema, typeof makeDate>>(factoryDate);
+expectType<Date>(factoryDate.buildValidated(42));
+// @ts-expect-error Required positional arguments remain required through the subpath.
+factoryDate.buildValidated();
+expectType<Promise<number>>(
+  nativeFactoryAsync(asyncSchema, (id: number) => String(id)).buildValidatedAsync(42)
+);
+// @ts-expect-error Async wrappers constrain the factory result to the original schema input.
+nativeFactoryAsync(z.number(), () => 'wrong');

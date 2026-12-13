@@ -270,24 +270,80 @@ function replayParameters(replay: PropertyReplay, expected: SessionIdentity) {
     endOnFailure: true,
   };
 }
+/** Optional, caller-owned evidence saved separately from the seed/path replay record. */
+export interface PropertyReplayVerification<T> {
+  readonly expectedSignature: string;
+  /** Compare the returned counterexample after replay. Must be synchronous and should be pure. */
+  readonly signature: (value: T) => string;
+}
+function replayVerifier<T>(verification: PropertyReplayVerification<T> | undefined) {
+  if (verification === undefined) {
+    return undefined;
+  }
+  if (
+    !verification ||
+    typeof verification.expectedSignature !== 'string' ||
+    typeof verification.signature !== 'function'
+  ) {
+    throw new PropertyIntegrationError(
+      'PROPERTY_CONFIGURATION',
+      'Replay evidence requires an expectedSignature string and a synchronous signature callback'
+    );
+  }
+  const { expectedSignature, signature } = verification;
+  return (details: RunDetails<[T]>): void => {
+    if (details.counterexample === null) {
+      throw new PropertyIntegrationError(
+        'PROPERTY_REPLAY',
+        'Replay produced no failing counterexample to verify; check that the original failure still exists'
+      );
+    }
+    let actual: unknown;
+    try {
+      actual = synchronous(signature(details.counterexample[0]));
+    } catch {
+      // Do not leak caller data from a custom callback's exception.
+      actual = undefined;
+    }
+    if (typeof actual !== 'string') {
+      throw new PropertyIntegrationError(
+        'PROPERTY_CONFIGURATION',
+        'Could not compute a replay signature; provide a synchronous callback returning a string'
+      );
+    }
+    if (actual !== expectedSignature) {
+      throw new PropertyIntegrationError(
+        'PROPERTY_REPLAY',
+        'Replayed counterexample does not match the saved signature; check the arbitrary, fixture mapping and replay identity, or run the saved case directly'
+      );
+    }
+  };
+}
 export function replayFixtureProperty<T>(
   source: Arbitrary<T>,
   predicate: (value: T) => boolean | void,
   replay: PropertyReplay,
-  expected: SessionIdentity
+  expected: SessionIdentity,
+  verification?: PropertyReplayVerification<NoInfer<T>>
 ): PropertyReport<T> {
-  return report(check(property(source, predicate), replayParameters(replay, expected)), expected);
+  const config = replayParameters(replay, expected);
+  const verify = replayVerifier<T>(verification);
+  const details = check(property(source, predicate), config);
+  verify?.(details);
+  return report(details, expected);
 }
 export async function replayFixturePropertyAsync<T>(
   source: Arbitrary<T>,
   predicate: (value: T) => Promise<boolean | void>,
   replay: PropertyReplay,
-  expected: SessionIdentity
+  expected: SessionIdentity,
+  verification?: PropertyReplayVerification<NoInfer<T>>
 ): Promise<PropertyReport<T>> {
-  return report(
-    await check(asyncProperty(source, predicate), replayParameters(replay, expected)),
-    expected
-  );
+  const config = replayParameters(replay, expected);
+  const verify = replayVerifier<T>(verification);
+  const details = await check(asyncProperty(source, predicate), config);
+  verify?.(details);
+  return report(details, expected);
 }
 
 export class FixturePropertyError<T = unknown> extends Error {

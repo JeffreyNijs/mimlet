@@ -1,7 +1,7 @@
 # Browser acceptance
 
 `node scripts/test-browser.mjs --install` installs the pinned Playwright browser
-engines and tests actual packed core, JSON Schema, and playground packages in a
+engines and tests actual packed core, JSON Schema, Zod, and playground packages in a
 fresh consumer. Without `--install`, it uses the installed engines. `--list`
 checks discovery without launching a browser.
 
@@ -10,6 +10,11 @@ or Node polyfills in browser code. It exercises generation, before/after replay,
 local file export/import, cancellation, invalid schema handling, text-injection
 resistance, keyboard navigation, narrow/dark layouts, and the core's native ESM,
 fixture graph cloning, sessions, transformed validation, and scenarios.
+
+The Zod acceptance case bundles the packed public factory and automatic imports with
+the workspace-pinned Vite. It checks that factory-only code omits the generator stack,
+then runs both bundles in the browser. The automatic case also verifies that the
+bundle inspection detects generation modules when they are actually present.
 
 A smoke test also runs the website's in-browser sandbox (`apps/docs/sandbox`) in all three
 engines: every example program, validation paths, network and page isolation, the time
