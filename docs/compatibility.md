@@ -1,7 +1,7 @@
 # Compatibility contract
 
 This describes the current source, which can differ from the latest published
-`0.1.0-beta.8` train. A supported interface, a native parser, an automatic
+`0.1.0-beta.9` train. A supported interface, a native parser, an automatic
 generator and a shrinker are different capabilities. Native package
 versions below are the tested versions; each adapter's peer range, its supported
 range, can be wider (see [supported and tested versions](#supported-and-tested-versions)).
@@ -226,7 +226,7 @@ TypeBox to `>=0.34.48 <=0.34.52`. Alpha.4 widened ArkType to `>=2.2.5 <=2.2.7` a
 Faker to `>=10.5.0 <=10.6.0`; alpha.3 pinned them to 2.2.5 and 10.5.0. Until
 `0.1.0-beta.2`, the peer range was the tested range.
 
-The current source requires Zod 4.6.6 or later in the 4.x line
+The published `@mimlet/zod@0.1.0-beta.9` requires Zod 4.6.6 or later in the 4.x line
 after the [Zod security advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 Published betas 0.1.0-beta.4 through 0.1.0-beta.8 had a 4.3.0 minimum
 and tested through 4.6.5. Zod 4.3 assigns `async` and `direction` to the parse context it
