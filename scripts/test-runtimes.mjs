@@ -62,10 +62,6 @@ try {
 await withPackedConsumer(join(root, 'tests/compatibility/zod'), async ({ temporary }) => {
   await cp(join(root, 'tests/runtimes/zod-factory.mjs'), join(temporary, 'zod-factory.mjs'));
   runContract(temporary, 'zod-factory.mjs', true);
-  // The automatic JSON Schema provider reads MIMLET_GENERATOR_CACHE. Do not grant the
-  // Deno worker environment access just to exercise a second entry point.
-  if (runtime !== 'deno') {
-    await cp(join(root, 'tests/runtimes/zod-automatic.mjs'), join(temporary, 'zod-automatic.mjs'));
-    runContract(temporary, 'zod-automatic.mjs', true);
-  }
+  await cp(join(root, 'tests/runtimes/zod-automatic.mjs'), join(temporary, 'zod-automatic.mjs'));
+  runContract(temporary, 'zod-automatic.mjs', true);
 });
