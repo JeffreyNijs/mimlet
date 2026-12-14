@@ -7,6 +7,7 @@ const inspection = element('inspection');
 let token;
 let pending;
 let previous;
+let copyOperation;
 const examples = {
   user: {
     schema: {
@@ -66,6 +67,7 @@ function example() {
 example();
 element('example').addEventListener('change', example);
 function message(text, error = false) {
+  copyOperation = undefined;
   status.textContent = text;
   status.dataset.error = String(error);
 }
@@ -73,7 +75,7 @@ function buttons(busy) {
   element('generate').disabled = busy || !token;
   element('cancel').disabled = !busy;
   element('load-replay').disabled = busy || !token;
-  for (const id of ['replay', 'next', 'save', 'save-replay'])
+  for (const id of ['replay', 'next', 'copy', 'save', 'save-replay'])
     element(id).disabled = busy || !previous;
 }
 async function run(request, description = 'Generated') {
@@ -149,6 +151,20 @@ function replay(next = false) {
 }
 element('replay').addEventListener('click', () => replay());
 element('next').addEventListener('click', () => replay(true));
+element('copy').addEventListener('click', async () => {
+  if (!previous || pending) return;
+  const operation = Symbol();
+  copyOperation = operation;
+  try {
+    // Write only after a user action, using exactly the JSON already in view.
+    await globalThis.navigator.clipboard.writeText(output.textContent);
+    if (copyOperation === operation) message('Copied fixtures as JSON.');
+  } catch {
+    if (copyOperation === operation) {
+      message('Could not copy fixtures. Use Save fixtures to download the same JSON.', true);
+    }
+  }
+});
 function save(name, data) {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
