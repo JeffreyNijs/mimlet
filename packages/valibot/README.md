@@ -6,9 +6,10 @@ parser retains its output transformations and is invoked once per validated buil
 Conversion failures are not suppressed or downgraded to warnings.
 
 The peer range accepts Valibot `>=1.5.0 <2`, the same range the converter accepts;
-`valibot@1.5.0` is the tested version. A newer Valibot 1 release installs, and
-`mimlet doctor` reports it as `PEER_VERSION_UNTESTED`. Newer versions usually work;
-a schema action the pinned converter does not know throws its "cannot be converted"
+`valibot@1.5.0` and `valibot@1.6.0` are tested against the packed adapter.
+Newer Valibot 1 releases can still install; versions above the tested range
+are reported by `mimlet doctor` as `PEER_VERSION_UNTESTED`.
+A schema action the pinned converter does not know throws its "cannot be converted"
 error instead of being dropped.
 
 Install from npm's `latest` tag, which includes betas. Pin exact versions when you

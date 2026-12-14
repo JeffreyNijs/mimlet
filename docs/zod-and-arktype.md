@@ -7,15 +7,15 @@ or open the tested recipe source links below.
 <!-- /github-only -->
 
 The dedicated `@mimlet/zod` and `@mimlet/arktype` packages are published in
-`0.1.0-beta.8` on npm's `latest` tag. Existing Standard Schema and Standard JSON
+`0.1.0-beta.9` on npm's `latest` tag. Existing Standard Schema and Standard JSON
 Schema entry points remain supported. Install the adapter you use, with its tested peer:
 
 ```sh
 # Zod, including Zod Mini
-npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.6
+npm install --save-dev @mimlet/zod@0.1.0-beta.9 zod@4.6.6
 
 # ArkType
-npm install --save-dev @mimlet/arktype@0.1.0-beta.8 arktype@2.2.7
+npm install --save-dev @mimlet/arktype@0.1.0-beta.9 arktype@2.2.7
 ```
 
 ## Zod: typed input, native output
@@ -72,6 +72,31 @@ generated DTO types do not accept the Zod output (`TS2345: '"draft"' is not
 assignable to type 'Status'`), because the Zod schemas use string literals. Use
 `enums: 'javascript'`, or type the transformer from the schema with
 `z.output<typeof zSchema>`. See [generated Hey API schemas](../packages/zod/README.md#generated-hey-api-schemas).
+
+## Reuse a Zod fixture in Vitest
+
+[Vitest's `test.each`](https://vitest.dev/api/test#test-each) can run the same
+assertion against named variations of one schema-backed builder. Pass the
+input shape to `.with()` and call `.buildValidated()` inside each test. The
+assertion then sees the parsed value, and each variant leaves the base unchanged.
+
+For a new project with Node 22.18 or newer and pnpm, run:
+
+```sh
+npm init -y
+pnpm add --save-dev --save-exact @mimlet/zod@0.1.0-beta.9 zod@4.6.6 vitest@4.1.12
+```
+
+Copy [the complete test file](../examples/vitest/zod-fixtures.test.mts) into
+the project as `zod-fixtures.test.mts`, then run:
+
+```sh
+pnpm exec vitest run zod-fixtures.test.mts
+```
+
+The two table rows exercise different totals from the same fixture. The other
+tests check that a variant doesn't mutate its source, and that Zod rejects an
+invalid override at the `quantity` field before you hand the fixture to your code.
 
 ## ArkType: preserve morphs and scopes
 

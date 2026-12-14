@@ -502,6 +502,31 @@ describe('owned incremental output', () => {
     }));
 });
 describe('data-only CLI', () => {
+  it('explains a file in the output directory path without modifying it', async () =>
+    temporary(async (directory) => {
+      const config = join(directory, 'builders.json');
+      const file = join(directory, 'existing.txt');
+      await writeFile(
+        config,
+        JSON.stringify({ schemas: [{ name: 'Raw', schema: { type: 'string' } }] })
+      );
+      await writeFile(file, 'keep');
+      for (const output of [file, join(file, 'nested')]) {
+        const args = [cli, 'generate', '--config', config, '--out', output];
+        const plain = spawnSync(process.execPath, args, { encoding: 'utf8' });
+        assert.equal(plain.status, 2);
+        assert.match(plain.stderr, /--out must name a directory/);
+        assert(!plain.stderr.includes(output));
+
+        const structured = spawnSync(process.execPath, [...args, '--json'], { encoding: 'utf8' });
+        assert.equal(structured.status, 2);
+        const [diagnostic] = JSON.parse(structured.stdout).diagnostics;
+        assert.equal(diagnostic.code, 'CLI_USAGE_ERROR');
+        assert.match(diagnostic.message, /--out must name a directory/);
+        assert(!structured.stdout.includes(output));
+      }
+      assert.equal(await readFile(file, 'utf8'), 'keep');
+    }));
   it('generates and checks artifacts and supports selection/self-contained output', async () =>
     temporary(async (directory) => {
       const config = join(directory, 'builders.json');

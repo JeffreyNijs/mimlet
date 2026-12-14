@@ -108,7 +108,7 @@ test('every documentation route and its Markdown alternate resolve below /mimlet
   const index = await request.get('llms.txt');
   expect(index.status()).toBe(200);
   const text = await index.text();
-  expect(text).toContain('Published beta: 0.1.0-beta.8');
+  expect(text).toContain('Published beta: 0.1.0-beta.9');
   for (const name of ['zod', 'arktype']) {
     expect(text).toContain(`[@mimlet/${name}](/mimlet/packages/${name}.md)`);
     expect(text).not.toContain(`[@mimlet/${name}](/mimlet/packages/${name}.md): Next-release`);
@@ -239,9 +239,9 @@ test('homepage demo, quickstart and feedback path resolve below /mimlet/', async
   ).trimEnd();
   expect((await page.locator('.quickstart-code pre code').textContent())?.trimEnd()).toBe(recipe);
   await expect(page.locator('.quickstart-command').first()).toHaveText(
-    'npm install --save-dev @mimlet/zod@0.1.0-beta.8 zod@4.6.6'
+    'npm install --save-dev @mimlet/zod@0.1.0-beta.9 zod@4.6.6'
   );
-  await expect(page.locator('.alpha-status')).toContainText('Beta 0.1.0-beta.8');
+  await expect(page.locator('.alpha-status')).toContainText('Beta 0.1.0-beta.9');
   const feedback = 'https://github.com/JeffreyNijs/mimlet/issues/new?template=beta-feedback.yml';
   await expect(page.getByRole('link', { name: /Send beta feedback/ })).toHaveAttribute(
     'href',
@@ -259,6 +259,32 @@ test('homepage demo, quickstart and feedback path resolve below /mimlet/', async
     await page.goto(`${route}.html`);
     await expect(page.locator('.vp-doc')).not.toContainText('Reading this on GitHub');
   }
+});
+
+test('package pages use their npm descriptions in search and share metadata', async ({ page }) => {
+  const root = new URL('../../../', import.meta.url);
+  const descriptions = new Set<string>();
+  for (const name of ['zod', 'core']) {
+    const { description } = JSON.parse(
+      await readFile(new URL(`packages/${name}/package.json`, root), 'utf8')
+    ) as { description: string };
+    expect(description.trim(), name).not.toBe('');
+    descriptions.add(description);
+    await page.goto(`packages/${name}.html`);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+      'content',
+      description
+    );
+  }
+  expect(descriptions.size).toBe(2);
+
+  await page.goto('./');
+  const homepageDescription = await page
+    .locator('meta[name="description"]')
+    .getAttribute('content');
+  expect(homepageDescription).toBeTruthy();
+  expect(descriptions.has(homepageDescription ?? '')).toBe(false);
 });
 
 test('brand exports and static discovery metadata are present', async ({ page, request }) => {

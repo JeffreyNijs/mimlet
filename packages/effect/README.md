@@ -1,7 +1,7 @@
 # Native Effect fixtures
 
 This package supports Effect 4: its peer range is `effect` `>=4.0.0 <5`, and each
-release from 4.0.0 through 4.0.1 is tested against the packed adapter. Effect 4
+of 4.0.0, 4.0.1 and 4.2.1 is tested against the packed adapter. Effect 4
 replaced the bundled fast-check with its own `effect/Arbitrary` engine, which Effect
 marks as unstable, so a newer Effect 4 release can change generated values. The
 adapter's metadata names the loaded Effect release, and `mimlet doctor` reports an

@@ -6,7 +6,7 @@ const repository = 'JeffreyNijs/mimlet';
 const ref = process.env.DOCS_SOURCE_REF ?? 'main';
 const inventory = JSON.parse(
   readFileSync(new URL('../.generated/site-manifest.json', import.meta.url), 'utf8')
-) as { packages: string[] };
+) as { packages: string[]; packageDescriptions: Record<string, string> };
 
 export default defineConfig({
   title: identity.name,
@@ -54,6 +54,11 @@ export default defineConfig({
       pageData.filePath = `docs/${pageData.relativePath.slice(6)}`;
     } else if (pageData.relativePath.startsWith('packages/')) {
       pageData.filePath = pageData.relativePath.replace(/\.md$/, '/README.md');
+      // Keep package pages aligned with npm without repeating descriptions in READMEs.
+      const packageDescription = inventory.packageDescriptions[pageData.relativePath];
+      if (!pageData.frontmatter.description && packageDescription) {
+        pageData.description = packageDescription;
+      }
     }
   },
   transformHead({ pageData }) {
