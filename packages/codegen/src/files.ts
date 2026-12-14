@@ -40,6 +40,12 @@ async function read(path: string): Promise<string | undefined> {
     throw error;
   }
 }
+/** Internal distinction so the CLI can map this path error to a safe usage diagnostic. */
+export class OutputNotDirectoryError extends CodegenError {
+  constructor() {
+    super('The output path or one of its parents is not a directory');
+  }
+}
 async function directories(root: string, path: string, create: boolean): Promise<void> {
   const parents = [root];
   const components = relative(root, dirname(path)).split(/[\\/]/).filter(Boolean);
@@ -49,15 +55,30 @@ async function directories(root: string, path: string, create: boolean): Promise
   for (const parent of parents) {
     try {
       const stat = await lstat(parent);
-      if (!stat.isDirectory() || stat.isSymbolicLink()) {
+      if (stat.isSymbolicLink()) {
         throw new CodegenError('Output directories must not be symlinks');
       }
+      if (!stat.isDirectory()) {
+        throw new OutputNotDirectoryError();
+      }
     } catch (error) {
-      if ((error as { code?: string }).code !== 'ENOENT') {
+      const code = (error as { code?: string }).code;
+      if (code === 'ENOTDIR') {
+        throw new OutputNotDirectoryError();
+      }
+      if (code !== 'ENOENT') {
         throw error;
       }
       if (create) {
-        await mkdir(parent, { recursive: true });
+        try {
+          await mkdir(parent, { recursive: true });
+        } catch (mkdirError) {
+          // Windows can report ENOENT from lstat and ENOTDIR only from mkdir.
+          if ((mkdirError as { code?: string }).code === 'ENOTDIR') {
+            throw new OutputNotDirectoryError();
+          }
+          throw mkdirError;
+        }
       }
     }
   }

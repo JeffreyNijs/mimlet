@@ -7,7 +7,7 @@ export type {
   OpenApiSchemas,
   OpenApiSchemaTarget,
 } from './openapi.js';
-export * from './files.js';
+export { selfContainedRuntime, writeGenerated, type WriteResult } from './files.js';
 export * from './doctor.js';
 export * from './inspect.js';
 export * from './diagnostics.js';
