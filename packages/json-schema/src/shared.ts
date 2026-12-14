@@ -110,12 +110,24 @@ function entryLimit(value: unknown, source: string): number {
   return limit;
 }
 
-/** The variable is read when the store is created; browsers have no `process` and use the default. */
+/** Read the optional variable once, when the store is created. */
 function configuredLimit(): number {
-  const environment = (
-    globalThis as { readonly process?: { readonly env?: Record<string, string | undefined> } }
-  ).process?.env;
-  const value = environment?.[environmentVariable];
+  const runtime = globalThis as {
+    readonly process?: { readonly env?: Record<string, string | undefined> };
+    readonly Deno?: { readonly errors?: { readonly NotCapable?: new () => Error } };
+  };
+  const environment = runtime.process?.env;
+  let value: string | undefined;
+  try {
+    value = environment?.[environmentVariable];
+  } catch (cause) {
+    // Deno can expose process.env yet deny access to this key. An optional cache setting
+    // must not require permission; fall back only on Deno's actual permission error.
+    const NotCapable = runtime.Deno?.errors?.NotCapable;
+    if (typeof NotCapable !== 'function' || !(cause instanceof NotCapable)) {
+      throw cause;
+    }
+  }
   return value === undefined || value === ''
     ? defaultGeneratorCacheEntries
     : entryLimit(value, environmentVariable);
@@ -172,6 +184,7 @@ export function generatorStore(): GeneratorStore {
  * Read or change how many prepared generators this process keeps. The setting applies to every
  * copy of this package version in the same realm. The `MIMLET_GENERATOR_CACHE` environment
  * variable sets the starting value: `off` or `0` turns sharing off, a number sets the limit.
+ * When the environment is unavailable or Deno denies access to that key, use the default.
  */
 export function configureGeneratorCache(options: GeneratorCacheOptions = {}): GeneratorCacheState {
   const store = generatorStore();

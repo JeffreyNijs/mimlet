@@ -754,3 +754,81 @@ describe('correlated immutable scenarios', () => {
     assert.deepEqual(scenario.build(session()), { user: { id: 0 }, order: { customerId: 0 } });
   });
 });
+
+describe('selected scenario outputs', () => {
+  it('builds the transitive union in declaration order without touching other branches', () => {
+    const calls = [];
+    const recipe = createScenario({ name: 'workspace' })
+      .node('customer', [], () => (calls.push('customer'), { id: 'old' }))
+      .node('search', [], () => {
+        throw new Error('search fixture should not run');
+      })
+      .node(
+        'order',
+        ['customer'],
+        ({ customer }) => (calls.push('order'), { customerId: customer.id, amount: 10 })
+      )
+      .node('invoice', ['order'], ({ order }) => (calls.push('invoice'), order.amount))
+      .node('email', ['order'], ({ order }) => (calls.push('email'), order.customerId));
+    const changed = recipe.patch('customer', { id: 'new' });
+    assert.deepEqual(changed.buildOnly(['email', 'invoice']), { email: 'new', invoice: 10 });
+    assert.deepEqual(calls, ['customer', 'order', 'invoice', 'email']);
+    assert.deepEqual(recipe.buildOnly(['email']), { email: 'old' });
+    assert.throws(() => changed.build(), { node: 'search', code: 'SCENARIO_EXECUTION' });
+  });
+
+  it('preserves selected values and their scoped stream positions from a saved session', () => {
+    const s = session();
+    const saved = JSON.parse(JSON.stringify(s.snapshot()));
+    const original = recipe().node('other', [], (_deps, scoped) => scoped.random());
+    const full = original.build(restoreSession(saved, identity));
+    assert.deepEqual(original.buildOnly(['lines', 'total'], s), {
+      lines: full.lines,
+      total: full.total,
+    });
+    assert.deepEqual(original.buildOnly(['lines', 'total'], restoreSession(saved, identity)), {
+      lines: full.lines,
+      total: full.total,
+    });
+    assert.equal(
+      s.snapshot().streams.some(([key]) => key.includes('other')),
+      false
+    );
+  });
+
+  it('validates selections before running factories and allows the empty selection', async () => {
+    let ran = false;
+    const input = createScenario().node('known', [], () => (ran = true));
+    assert.deepEqual(input.buildOnly([]), {});
+    assert.deepEqual(await input.buildOnlyAsync([]), {});
+    assert.throws(() => input.buildOnly('known'), { code: 'SCENARIO_DEFINITION' });
+    assert.throws(() => input.buildOnly([undefined]), { code: 'SCENARIO_DEFINITION' });
+    assert.throws(() => input.buildOnly(['known', 'missing']), {
+      code: 'SCENARIO_DEFINITION',
+      node: 'missing',
+    });
+    assert.throws(() => input.buildOnly(['known', 'known']), { code: 'SCENARIO_DEFINITION' });
+    await assert.rejects(input.buildOnlyAsync(['missing']), { code: 'SCENARIO_DEFINITION' });
+    assert.equal(ran, false);
+  });
+
+  it('runs async dependencies and keeps async selection independent of later argument edits', async () => {
+    const input = createScenario()
+      .node('remote', [], async () => {
+        await setImmediate();
+        return 2;
+      })
+      .node('side', [], async () => {
+        throw new Error('not selected');
+      })
+      .node('total', ['remote'], ({ remote }) => remote + 5);
+    const names = ['total'];
+    const result = input.buildOnlyAsync(names);
+    names[0] = 'side';
+    assert.deepEqual(await result, { total: 7 });
+    await assert.rejects(input.buildOnlyAsync(['side']), {
+      node: 'side',
+      code: 'SCENARIO_EXECUTION',
+    });
+  });
+});

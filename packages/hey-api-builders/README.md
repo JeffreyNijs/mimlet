@@ -72,7 +72,12 @@ such as `requests: '{{name}}Fixture'`, avoids the suffix.
 Each generated class wraps a factory emitted by Hey API's Faker plugin. It has no
 schema attached, so it builds the generated TypeScript type with no
 `buildValidated()` and no native validation. Validate in your test with your own
-schema (for example the Zod plugin's output) when that matters.
+schema (for example the Zod plugin's output) when that matters. When a fixture
+must conform to the source contract, use an OpenAPI-aware validator for the
+original response schema. For example, with Hey API 0.99.0, Faker can emit
+duplicates for an enum array with `uniqueItems: true`, and the generated Zod
+schema can accept them because it does not check uniqueness. Set distinct
+items explicitly and verify them against the source contract.
 
 Hey API's Faker plugin does not always satisfy the spec's constraints. For example,
 it passes anchored patterns such as `^[A-Z]{3}-[0-9]{4}$` to `fromRegExp`, which
@@ -95,6 +100,44 @@ Mimlet session or replay record.
 The peer ranges (`@hey-api/openapi-ts ^0.99.0`, `@faker-js/faker ^10.0.0`,
 `typescript ^6.0.0`) are wider than the verified toolchain above; other versions in
 those ranges are not tested.
+
+## Check a fixture against the source OpenAPI response
+
+Use `@mimlet/api` as an opt-in test dependency. Select the operation, status and
+media type with `openApi(document).response({ operationId, status, mediaType })`
+and check the generated wire payload with `response.check({ body: fixture })`.
+Use `response.issues({ body: fixture })` for JSON Schema issue paths. If the
+contract declares response headers, pass their schema-typed values separately.
+
+Try the [runnable receipt example](https://github.com/JeffreyNijs/mimlet/blob/main/packages/hey-api-builders/examples/validate-response-contract.mjs).
+Save it as `validate-response-contract.mjs` in a new directory and run the
+following there on Node 22.18 or newer. The dependency overrides use patched
+versions of the pinned generator's transitive dependencies.
+
+```sh
+npm init -y
+npm pkg set type=module \
+  'overrides.@hey-api/shared.cross-spawn=7.1.2' \
+  'overrides.@hey-api/json-schema-ref-parser.js-yaml=4.3.2'
+npm install --ignore-scripts --save-dev --save-exact \
+  @mimlet/api@0.1.0-beta.9 @mimlet/core@0.1.0-beta.9 hey-api-builders@3.0.0-beta.9 \
+  @hey-api/openapi-ts@0.99.0 @faker-js/faker@10.5.0 typescript@6.0.3 zod@4.6.6
+node validate-response-contract.mjs
+```
+
+The example generates from its trusted local OpenAPI 3.1 file. It shows a
+duplicate array that generated Zod accepts but the source schema rejects as
+`uniqueItems`, then corrects the fixture with a named setter. The source validator
+never fetches refs: local pointers resolve within the contract and external refs
+require an explicit in-memory `documents` map. That offline rule is for
+`@mimlet/api` validation, not a restriction on Hey API's code generator; use
+trusted input for generation.
+
+For a real revision, [GitHub's 2026-03-10 API removes two code-scanning language values](https://docs.github.com/en/rest/about-the-rest-api/breaking-changes?apiVersion=2026-03-10).
+A saved default-setup response containing `javascript` passes the old schema and
+fails the new one at `/languages/0`. Direct Ajv catches the same error when given
+the original response schema and its refs. Use `@mimlet/api` when selecting the
+response by operation, status, and media type is useful in your tests.
 
 ## TypeScript 7
 

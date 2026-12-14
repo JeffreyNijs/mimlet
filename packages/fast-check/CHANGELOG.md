@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-beta.9
+
+### Minor Changes
+
+- 5dbf392: Optionally verify a replayed counterexample against caller-owned evidence. A changed or missing counterexample reports replay drift without exposing the saved signature or changing the replay record format.
+
+### Patch Changes
+
+- Updated dependencies [14e2c9c]
+  - @mimlet/core@0.1.0-beta.9
+
 ## 0.1.0-beta.8
 
 ### Patch Changes

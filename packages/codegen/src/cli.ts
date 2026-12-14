@@ -181,13 +181,8 @@ async function main(): Promise<void> {
     ['--config', '--out', '--select'],
     ['--check', '--self-contained', '--json']
   );
-  const {
-    emitBuilders,
-    emitJsonSchemaBuilders,
-    selfContainedRuntime,
-    writeGenerated,
-    CodegenError,
-  } = await import('./index.js');
+  const { emitBuilders, emitJsonSchemaBuilders, selfContainedRuntime, CodegenError } =
+    await import('./index.js');
   const config = flags.get('--config');
   const out = flags.get('--out');
   if (typeof config !== 'string' || typeof out !== 'string') {
@@ -250,7 +245,17 @@ async function main(): Promise<void> {
   if (flags.get('--self-contained')) {
     files.push(...(await selfContainedRuntime()));
   }
-  const result = await writeGenerated(out, files, { check: flags.get('--check') === true });
+  const { writeGenerated, OutputNotDirectoryError } = await import('./files.js');
+  const result = await writeGenerated(out, files, { check: flags.get('--check') === true }).catch(
+    (error: unknown) => {
+      if (error instanceof OutputNotDirectoryError) {
+        throw new UsageError(
+          '--out must name a directory. Choose an existing or new directory path, not a file or a path inside a file.'
+        );
+      }
+      throw error;
+    }
+  );
   console.log(
     JSON.stringify(
       flags.has('--json')

@@ -1,9 +1,11 @@
 /** Browser acceptance runs against installed npm tarballs, not source aliases. */
-import { cp, mkdir, readdir } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { cp, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { withPackedConsumer } from './packed-consumer.mjs';
 import { browserOptions } from './browser-options.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,6 +24,51 @@ await withPackedConsumer(fixture, async ({ temporary }) => {
     )
       continue;
     await cp(join(fixture, file), join(temporary, file), { recursive: true });
+  }
+  // Reuse the pinned browser bundler as tooling, but resolve the app's public imports
+  // from the isolated consumer. Inspect emitted module attribution, not bundle sizes.
+  const requireDocs = createRequire(join(root, 'apps/docs/package.json'));
+  const { build } = await import(pathToFileURL(requireDocs.resolve('vite')).href);
+  const generator =
+    /(?:^|\/)node_modules\/(?:@mimlet\/json-schema|ajv|ajv-formats|json-schema-faker)(?:\/|$)/;
+  const environment = process.env.NODE_ENV;
+  try {
+    for (const name of ['factory', 'automatic']) {
+      const result = await build({
+        root: temporary,
+        configFile: false,
+        publicDir: false,
+        envFile: false,
+        logLevel: 'error',
+        build: {
+          write: false,
+          minify: true,
+          target: 'es2022',
+          lib: { entry: join(temporary, 'zod', `${name}.mjs`), formats: ['es'] },
+        },
+      });
+      const outputs = Array.isArray(result) ? result : [result];
+      const chunks = outputs.flatMap((item) => ('output' in item ? item.output : []));
+      assert.equal(chunks.length, 1, `expected one browser bundle for ${name}`);
+      const [chunk] = chunks;
+      assert(chunk?.type === 'chunk');
+      const generationModules = Object.entries(chunk.modules)
+        .filter(
+          ([id, module]) => module.renderedLength > 0 && generator.test(id.replaceAll('\\', '/'))
+        )
+        .map(([id]) => id);
+      if (name === 'factory') {
+        assert.deepEqual(generationModules, [], 'factory-only bundle retained generation modules');
+      } else {
+        // A positive control prevents a broken attribution check from passing vacuously.
+        assert(generationModules.length > 0, 'automatic bundle did not retain generation modules');
+      }
+      await writeFile(join(temporary, 'zod', `${name}.js`), chunk.code);
+    }
+  } finally {
+    // Vite sets NODE_ENV during builds; keep the rest of the runner independent.
+    if (environment === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = environment;
   }
   // The docs sandbox is not a package: smoke-test the exact bundles the website ships,
   // built from the workspace packages the same way `pnpm docs:build` builds them.

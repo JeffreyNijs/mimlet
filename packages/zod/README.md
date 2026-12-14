@@ -34,6 +34,11 @@ tested setup.
 | `fromZodFactory(schema, factory, options)`      | Caller-provided input; factory tuples and known async capabilities are retained. Validation uses the synchronous native parser. |
 | `fromZodFactoryAsync(schema, factory, options)` | Async-only builder with native async validation; accepts sync or async input factories.                                         |
 
+Starting in `@mimlet/zod@0.1.0-beta.9`, import `fromZodFactory` and
+`fromZodFactoryAsync` from `@mimlet/zod/factory` when you supply the input yourself.
+That entry point uses native Zod validation without loading the JSON Schema
+generator. The same functions remain available from the package root.
+
 Use an explicit async entry point for schemas with async refinements or codecs.
 Calling an async build method on a synchronous adapter does not select a different
 native parsing mode. The dedicated async path avoids the pinned Zod Standard

@@ -19,6 +19,8 @@ const vendorVersions = await readFile(
   new URL('../../tests/vendor-versions.json', import.meta.url),
   'utf8'
 );
+const providerFile = 'packages/json-schema/src/provider-identity.ts';
+const providerSource = await readFile(new URL(`../../${providerFile}`, import.meta.url), 'utf8');
 const classValidatorGroup = (matrix) =>
   matrix.groups.find(
     (group) => group.adapter === 'class-validator' && group.dependency === 'class-validator'
@@ -43,6 +45,7 @@ async function fixture(action) {
       await write(`packages/${name}/README.md`, 'Test readme');
       await write(`packages/${name}/LICENSE`, 'MIT');
     }
+    await write(providerFile, providerSource);
     await action({ root, write, change });
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -248,6 +251,47 @@ it('requires a runtime version file to match its package version', () =>
     );
     assert.ok(real.includes(`export const packageVersion = '${version}';`));
   }));
+it('requires JSON Schema provider pins and the built-in replay identity to agree', async () => {
+  const manifest = 'packages/json-schema/package.json';
+  const pins = baseline.packages.find(({ manifest }) => manifest.name === '@mimlet/json-schema')
+    .manifest.dependencies;
+  const newer = (version) => version.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+  const nextFaker = newer(pins['json-schema-faker']);
+  const nextAjv = newer(pins.ajv);
+  await fixture(async ({ root, change, write }) => {
+    await change(manifest, (pkg) => {
+      pkg.dependencies['json-schema-faker'] = nextFaker;
+    });
+    await assert.rejects(readWorkspace(root), (error) =>
+      error.message.includes(`must declare json-schema-faker@${nextFaker}+ajv@${pins.ajv}`)
+    );
+
+    await write(
+      providerFile,
+      providerSource.replace(
+        `json-schema-faker@${pins['json-schema-faker']}`,
+        `json-schema-faker@${nextFaker}`
+      )
+    );
+    await assert.doesNotReject(readWorkspace(root));
+
+    await change(manifest, (pkg) => {
+      pkg.dependencies.ajv = nextAjv;
+    });
+    await assert.rejects(readWorkspace(root), (error) =>
+      error.message.includes(`must declare json-schema-faker@${nextFaker}+ajv@${nextAjv}`)
+    );
+
+    await change(manifest, (pkg) => {
+      pkg.dependencies.ajv = `^${nextAjv}`;
+    });
+    await assert.rejects(
+      readWorkspace(root),
+      /dependencies\.ajv must be an exact version for replay/
+    );
+  });
+});
+
 it('derives supported peer ranges up to the next breaking release and tested ranges from the matrix', () => {
   assert.equal(supportedPeerRange('4.0.0'), '>=4.0.0 <5');
   assert.equal(supportedPeerRange('10.5.0'), '>=10.5.0 <11');
@@ -349,7 +393,7 @@ it('publishes every native peer as its supported range and the matrix range as t
     [
       'packages/valibot/package.json',
       (pkg) => {
-        pkg.devDependencies.valibot = '1.6.0';
+        pkg.devDependencies.valibot = '1.999.999';
       },
       /devDependencies\.valibot must be a tested version/,
     ],

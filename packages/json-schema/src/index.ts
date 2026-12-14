@@ -16,6 +16,7 @@ import type {
   StandardSchemaV1,
   ValidationIssue,
 } from '@mimlet/core';
+import { defaultProviderIdentity } from './provider-identity.js';
 import { exactJson, generatorStore } from './shared.js';
 export { clearGeneratorCache, configureGeneratorCache } from './shared.js';
 export type { GeneratorCacheOptions, GeneratorCacheState } from './shared.js';
@@ -456,7 +457,7 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
     }`.includes('"date-time"');
     const identity = Object.freeze({
       fingerprint: fingerprint({ schema: source, references }),
-      provider: provider?.id ?? 'json-schema-faker@0.6.3+ajv@8.20.0',
+      provider: provider?.id ?? defaultProviderIdentity,
       configuration: fingerprint({
         profile,
         selected,

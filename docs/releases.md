@@ -1,13 +1,14 @@
 # Releases and recovery
 
 Preparing the repository, merging a PR and publishing packages are separate
-operations. The current published train is the ninth beta: toolkit `0.1.0-beta.8` on npm's
-`latest` tag and Hey API integration `3.0.0-beta.8` on `next`. It includes all twenty
-packages, with direct named setters and schema field lists, local diagnostics and native
-Zod/ArkType adapters, targets Effect 4.0.0, accepts tested ArkType 2.2.5–2.2.7 and Faker
-10.5.0–10.6.0, and documents its error and diagnostic codes as contracts. The
-[GitHub prerelease](https://github.com/JeffreyNijs/mimlet/releases/tag/toolkit-v0.1.0-beta.8)
-records its source commit and original package artifacts. The first seventeen-package
+operations. The current published release is toolkit
+[`0.1.0-beta.9`](https://www.npmjs.com/package/@mimlet/core/v/0.1.0-beta.9) on npm's
+`latest` tag and Hey API integration
+[`3.0.0-beta.9`](https://www.npmjs.com/package/hey-api-builders/v/3.0.0-beta.9) on
+`next`. It includes all twenty packages. This release adds selective scenario builds
+and the Zod factory entry point, and raises the Zod minimum to 4.6.6. The
+[beta.8 GitHub prerelease](https://github.com/JeffreyNijs/mimlet/releases/tag/toolkit-v0.1.0-beta.8)
+still records that train's source commit and original package artifacts. The first seventeen-package
 [alpha.0 release](https://github.com/JeffreyNijs/mimlet/releases/tag/toolkit-v0.1.0-alpha.0)
 remains unchanged. For later trains,
 version fields and green tests alone do not prove registry publication.
@@ -48,6 +49,19 @@ train, read the latest `Native library canary` run: add each newer release that
 passed to `tests/vendor-versions.json` with its registry `resolved` and `integrity`,
 update `mimlet.testedPeers`, and run `pnpm test:vendors <adapter>`. A new major of a
 library always needs a reviewed adapter change and a new peer range.
+
+### JSON Schema provider updates
+
+The built-in JSON Schema replay identity includes the exact `json-schema-faker`
+and `ajv` versions. The workspace check rejects stale runtime identity metadata
+when either dependency moves. Before changing the identity, review the impact
+on saved sessions and seeded fixtures. Keep existing replay records as
+compatibility evidence; do not rewrite them to conceal a behavior change. For
+example, `json-schema-faker` 0.6.4 changes the continuation of a published beta.8
+conditional-schema checkpoint even if the reported provider string stays the
+same. The [packed replay fixture](../tests/compatibility/json-schema/historical-replay.test.mjs)
+keeps that 0.6.3 sequence reproducible. To replay old records after a provider
+change, use the original pinned toolkit and provider versions.
 
 ## Distribution tags
 

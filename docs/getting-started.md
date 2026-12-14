@@ -15,43 +15,57 @@ for inline examples, or follow the tested recipe source links below.
 
 ## Install the beta
 
-The coordinated beta is published on npm: `@mimlet/*` packages at `0.1.0-beta.8` on
-the `latest` tag, alongside `hey-api-builders@3.0.0-beta.8` on `next`. Pin matching versions
+The coordinated beta is published on npm: `@mimlet/*` packages at `0.1.0-beta.9` on
+the `latest` tag, alongside `hey-api-builders@3.0.0-beta.9` on `next`. Pin matching versions
 when reproducing fixtures or generated clients. The existing Hey API `latest` tag
 remains on v2.
 
-For the TypeBox example below, use Node **22.18 or newer** and install:
-
-```sh
-npm install --save-dev @mimlet/core@0.1.0-beta.8 @mimlet/typebox@0.1.0-beta.8 typebox@1.3.34
-```
-
-For a plain factory, only `@mimlet/core` is needed. The `mimlet` executable comes
-from `@mimlet/codegen`; the core package does not install a CLI. See
-[compatibility](compatibility.md) for tested runtime and schema-library versions.
-
-TypeScript 6 and 7 both work: every package's declarations are tested with
-TypeScript 6.0.3 and 7.0.2, and the core with 5.8.3 as well. Hey API generation is
-the exception: it needs TypeScript 6 installed as `typescript`, which can sit beside
-TypeScript 7 (see [TypeScript versions](compatibility.md#typescript-versions)).
-
-Already using Zod? Skip the TypeBox install and go straight to
-[native Zod builders](zod-and-arktype.md), or use the Zod install under
-[Named fluent helpers](#named-fluent-helpers) below.
+Use Node **22.18 or newer**. For a plain factory, only `@mimlet/core` is needed.
+The `mimlet` executable comes from `@mimlet/codegen`; the core package does not
+install a CLI. See [compatibility](compatibility.md) for tested runtimes and
+schema-library versions.
 
 ## Your first fixture
 
-This example uses modern `typebox@1.3.34` and `@mimlet/typebox`. It is the same
-source compiled and executed by `pnpm test:examples` and shown on the home page.
+Start with the schema library your application already uses. You do not need
+generated builder files, sessions, or scenarios to create a validated fixture.
+
+### Zod 4
+
+```sh
+npm install --save-dev @mimlet/zod@0.1.0-beta.9 zod@4.6.6
+```
+
+Save this as `fixture.test.mjs` and run `node --test fixture.test.mjs`. Node
+includes the test runner, so you do not need another dependency:
+
+<!-- recipe:first-fixture -->
+
+[View the tested Zod fixture source](../examples/recipes/first-fixture.ts).
+
+`.build()` returns schema input; `.buildValidated()` runs the original schema
+and returns its parsed output. `.with()` leaves the original builder untouched.
+If a refinement or custom format needs a domain value the generator cannot
+supply, [use an explicit factory](#when-generation-needs-your-help). See
+[native Zod builders](zod-and-arktype.md) for async validation and escape hatches.
+
+### TypeBox
+
+```sh
+npm install --save-dev @mimlet/core@0.1.0-beta.9 @mimlet/typebox@0.1.0-beta.9 typebox@1.3.34
+```
+
+This example uses modern TypeBox. It is the same source compiled and executed
+by `pnpm test:examples` and shown on the home page.
 
 <!-- recipe:hero -->
 
-[View the tested TypeBox first fixture source](../examples/recipes/hero.ts).
+[View the tested TypeBox fixture source](../examples/recipes/hero.ts).
 
-The original builder remains unchanged when you call `.with()`. `.build()` creates
-schema input; `.buildValidated()` validates that input and returns decoded output.
-Those types can differ when your schema has a codec or transform. Use the async
-methods when validation or the factory is asynchronous.
+TypeScript 6 and 7 both work: every package's declarations are tested with
+TypeScript 6.0.3 and 7.0.2, and the core with 5.8.3 as well. Hey API generation
+requires TypeScript 6 installed as `typescript`, which can sit beside TypeScript 7
+(see [TypeScript versions](compatibility.md#typescript-versions)).
 
 ## Named fluent helpers
 
@@ -60,7 +74,7 @@ it once beside the test, then create the variations you need. No builder file or
 code-generation step is required:
 
 ```sh
-npm install --save-dev @mimlet/core@0.1.0-beta.8 @mimlet/zod@0.1.0-beta.8 zod@4.6.6
+npm install --save-dev @mimlet/core@0.1.0-beta.9 @mimlet/zod@0.1.0-beta.9 zod@4.6.6
 ```
 
 <!-- recipe:fluent -->
@@ -104,7 +118,7 @@ In a separate test project, install the core and TypeBox adapter tarballs togeth
 ```sh
 npm init -y
 npm pkg set type=module
-npm install /absolute/path/to/checkout/release/mimlet-core-0.1.0-beta.8.tgz /absolute/path/to/checkout/release/mimlet-typebox-0.1.0-beta.8.tgz typebox@1.3.34
+npm install /absolute/path/to/checkout/release/mimlet-core-0.1.0-beta.9.tgz /absolute/path/to/checkout/release/mimlet-typebox-0.1.0-beta.9.tgz typebox@1.3.34
 ```
 
 Replace the absolute paths with the checkout you built. Add only the adapters you
