@@ -46,12 +46,13 @@ export async function prepare(): Promise<void> {
     .sort()) {
     documents.set(`docs/${file}`, `guide/${file}`);
   }
-  const packages: { name: string; directory: string }[] = [];
+  const packages: { name: string; directory: string; description: string }[] = [];
   for (const directory of (await readdir(resolve(root, 'packages'))).sort()) {
     const manifest = JSON.parse(await read(`packages/${directory}/package.json`)) as {
       name: string;
+      description: string;
     };
-    packages.push({ name: manifest.name, directory });
+    packages.push({ name: manifest.name, directory, description: manifest.description });
     documents.set(`packages/${directory}/README.md`, `packages/${directory}.md`);
   }
   const { version } = JSON.parse(await read('packages/core/package.json')) as { version: string };
@@ -273,6 +274,9 @@ export async function prepare(): Promise<void> {
       {
         pages: ['index.md', ...documents.values()],
         packages: packages.map((p) => p.name),
+        packageDescriptions: Object.fromEntries(
+          packages.map(({ directory, description }) => [`packages/${directory}.md`, description])
+        ),
         version,
         sourceUrl,
       },
