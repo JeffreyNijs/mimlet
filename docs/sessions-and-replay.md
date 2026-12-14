@@ -60,6 +60,12 @@ Only randomness and state accessed through the session receive these guarantees.
 Async callers must establish ordering themselves; automatic parallel execution,
 fixture capture, and provider-derived fingerprints are separate capabilities.
 
+If you're saving a failure from a property test, use
+[fast-check counterexample replay](../packages/fast-check/README.md#reports-assertions-and-replay)
+instead. Save a concrete regression fixture as well as the replay record: the
+fixture remains usable if the generator changes, and checked replay can tell
+you when the failure no longer matches what you saved.
+
 ## What decides the values
 
 A session's values depend on two things: its seed and the scope path you draw from.
