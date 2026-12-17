@@ -245,6 +245,46 @@ A failed node throws a `ScenarioError` (`SCENARIO_EXECUTION`) whose message name
 
 For a class instance, such as an entity from `createInstanceBuilder()`, pass the changed fields instead: `crm.patch('deal', { status: 'sent' })`. The fields are type-checked against the node's data fields, so a misspelled key is a compile error. Each build copies the value with the same prototype and own properties and sets the fields the way `createInstanceBuilder()` sets a record's fields (setters run, a getter without a setter fails), so the node stays a `Deal` and the factory's value is never changed. No constructor runs for the copy, so `#private` fields do not exist on it. A patcher function that returns a plain object, such as a spread copy, for a class instance fails the node. See [correlated scenarios](https://jeffreynijs.github.io/mimlet/guide/correlated-scenarios.html#patch-fields-of-class-instances).
 
+### Share independently defined nodes across scenarios
+
+**Source preview:** `.include()` is not in published beta.8.
+
+Extend a shared recipe with `.node()` when it already forms the start of both scenarios.
+Use `.include()` when two hosts have their own nodes and need an independently defined
+fragment to become ordinary nodes in both graphs:
+
+```ts
+import { createScenario } from '@mimlet/core';
+
+const accounts = createScenario({ name: 'accounts' }).node('customer', [], (_, run) => ({
+  id: `c-${run.sequence('customer', 1)}`,
+}));
+
+const billing = createScenario({ name: 'billing' })
+  .node('journal', [], () => 'general')
+  .include(accounts)
+  .node('invoice', ['customer', 'journal'], ({ customer, journal }) => ({
+    customerId: customer.id,
+    journal,
+  }));
+
+const support = createScenario({ name: 'support' })
+  .node('queue', [], () => 'incoming')
+  .include(accounts)
+  .node('ticket', ['customer', 'queue'], ({ customer, queue }) => ({
+    customerId: customer.id,
+    queue,
+  }));
+```
+
+Unlike wrapping `accounts.build()` in one node, included nodes can be named by later
+factories, patches and selective builds. Including does not run any factory or rewrite
+its dependency list. The host retains its limits; its existing nodes run before the included
+nodes, which keep their original order, patches, traits, and session scopes. Reusing the
+same session across hosts also continues the fragment's streams. Node or trait name
+collisions are errors. Pass a scenario from the same Mimlet core instance; `.include()`
+does not import a plain object or allow forward dependencies.
+
 ## Inspection and adapters
 
 `describe()` returns frozen operation names, the list budget, whether validation is attached and the builder's `name` if it has one. It deliberately excludes fixture values and callbacks. It is a small diagnostic surface. Schema inspection belongs to the adapter SDK; replay state is exposed separately by generation sessions.

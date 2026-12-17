@@ -197,3 +197,34 @@ expectType<number>(cart.buildOnly([someName]).total);
 expectType<Promise<{ total: number }>>(asyncCart.buildOnlyAsync(['total'], session));
 // @ts-expect-error Use the async method on any scenario with async nodes.
 asyncCart.buildOnly(['total'], session);
+
+const customerGraph = createScenario({ name: 'customers' })
+  .node('person', [], () => ({ id: 'person-1' }))
+  .node('profile', ['person'], ({ person }) => ({ personId: person.id }));
+const billing = cart
+  .include(customerGraph)
+  .node('invoice', ['profile', 'total'], ({ profile, total }) => ({
+    id: profile.personId,
+    amount: total,
+  }));
+expectType<{ id: string; amount: number }>(billing.buildOnly(['invoice']).invoice);
+expectType<string>(billing.build(session).person.id);
+billing.override('profile', (_, { person }) => ({ personId: person.id }));
+billing.patch('profile', (profile, deps) => {
+  // @ts-expect-error Including nodes does not expose host output to an imported factory or patch.
+  void deps.total;
+  return profile;
+});
+// @ts-expect-error A concrete fragment cannot replace a host node with the same name.
+cart.include(createScenario().node('total', [], () => 1));
+// @ts-expect-error Importing a graph cannot make forward references legal.
+cart.node('premature', ['person'], () => 1).include(customerGraph);
+const external = customerGraph.node('assignee', ['person'], async ({ person }) => person.id);
+const withAsyncFragment = cart.include(external);
+expectType<Promise<{ assignee: string }>>(withAsyncFragment.buildOnlyAsync(['assignee']));
+// @ts-expect-error An async fragment makes the host async-only.
+withAsyncFragment.build(session);
+const asyncHost = asyncCart.include(customerGraph);
+expectType<Promise<{ profile: { personId: string } }>>(asyncHost.buildOnlyAsync(['profile']));
+// @ts-expect-error A synchronous fragment must not make an async host synchronous.
+asyncHost.buildOnly(['profile']);
