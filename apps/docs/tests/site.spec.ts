@@ -109,12 +109,12 @@ test('every documentation route and its Markdown alternate resolve below /mimlet
   expect(index.status()).toBe(200);
   const text = await index.text();
   expect(text).toContain('Published beta: 0.1.0-beta.9');
-  for (const name of ['zod', 'arktype']) {
-    expect(text).toContain(`[@mimlet/${name}](/mimlet/packages/${name}.md)`);
-    expect(text).not.toContain(`[@mimlet/${name}](/mimlet/packages/${name}.md): Next-release`);
-  }
+  // The entire beta.9 train is published (Hey API v3 on next, all others on latest).
   for (const name of manifest.packages) {
-    expect(text).toContain(`[${name}]`);
+    const directory = name.replace(/^@mimlet\//, '');
+    const entry = `[${name}](/mimlet/packages/${directory}.md)`;
+    expect(text).toContain(entry);
+    expect(text).not.toContain(`${entry}: Next-release`);
   }
   expect(await (await request.get('guide/agents.md')).text()).toContain(
     "from '@mimlet/fast-check'"
