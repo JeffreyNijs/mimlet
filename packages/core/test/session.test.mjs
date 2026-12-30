@@ -195,6 +195,82 @@ describe('reproducible execution sessions', () => {
     assert.throws(() => make().unique('id', null), /callable/);
     assert.throws(() => make().unique('id', () => 1, { keyOf: false }), /callable/);
   });
+  it('keeps the unique value budget and replay valid when callbacks generate nested values', () => {
+    const builds = [
+      (session) =>
+        session.unique(
+          'article',
+          () => ({ slug: session.scope('article').unique('slug', () => 'first-post') }),
+          { keyOf: (article) => article.slug }
+        ),
+      (session) =>
+        session.unique('article', () => ({ slug: 'first-post' }), {
+          keyOf: (article) => session.scope('article').unique('slug', () => article.slug),
+        }),
+    ];
+    for (const build of builds) {
+      const limited = make({ maxUniqueValues: 1 });
+      assert.throws(
+        () => build(limited),
+        (error) => error instanceof SessionBudgetError && /unique values/.test(error.message)
+      );
+      const snapshot = JSON.parse(JSON.stringify(limited.snapshot()));
+      assert.equal(
+        snapshot.unique.reduce((count, [, values]) => count + values.length, 0),
+        1
+      );
+      assert.deepEqual(
+        snapshot.unique.map(([, values]) => values.length),
+        [0, 1]
+      );
+      assert.equal(snapshot.operations, 2);
+      const restored = restoreSession(snapshot, identity);
+      assert.deepEqual(restored.snapshot(), snapshot);
+      assert.equal(restored.random(), limited.random());
+
+      const enough = make({ maxUniqueValues: 2 });
+      assert.deepEqual(build(enough), { slug: 'first-post' });
+      const enoughSnapshot = JSON.parse(JSON.stringify(enough.snapshot()));
+      assert.equal(
+        enoughSnapshot.unique.reduce((count, [, values]) => count + values.length, 0),
+        2
+      );
+      assert.deepEqual(restoreSession(enoughSnapshot, identity).snapshot(), enoughSnapshot);
+    }
+  });
+  it('does not count a duplicate outer candidate after nested generation', () => {
+    for (const maximum of [2, 3]) {
+      const session = make({ maxUniqueValues: maximum });
+      session.unique('outer', () => 'duplicate');
+      let attempts = 0;
+      const generate = () =>
+        session.unique(
+          'outer',
+          () => {
+            if (++attempts === 1) {
+              session.unique('inner', () => 'nested');
+              return 'duplicate';
+            }
+            return 'new';
+          },
+          { attempts: 2 }
+        );
+      if (maximum === 2) {
+        assert.throws(generate, SessionBudgetError);
+        assert.equal(attempts, 1);
+      } else {
+        assert.equal(generate(), 'new');
+        assert.equal(attempts, 2);
+      }
+      const snapshot = JSON.parse(JSON.stringify(session.snapshot()));
+      assert.equal(
+        snapshot.unique.reduce((count, [, values]) => count + values.length, 0),
+        maximum
+      );
+      assert.equal(snapshot.operations, maximum + 1);
+      assert.deepEqual(restoreSession(snapshot, identity).snapshot(), snapshot);
+    }
+  });
   it('observes accidental asynchronous uniqueness failures', async () => {
     assert.throws(
       () => make().unique('x', () => Promise.reject(new Error('observed'))),

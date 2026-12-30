@@ -280,6 +280,11 @@ function session(state: State, scope: ReadonlyArray<string>): GenerationSession 
         }
         const identity = primitive(options.keyOf ? options.keyOf(value) : value);
         if (!seen.has(identity)) {
+          // A synchronous factory or keyOf can allocate more unique values in this session.
+          // Recheck the shared budget at insertion without undoing those allocations.
+          if (state.uniqueCount >= state.settings.maxUniqueValues) {
+            throw new SessionBudgetError('unique values');
+          }
           seen.add(identity);
           state.uniqueCount += 1;
           return value;
