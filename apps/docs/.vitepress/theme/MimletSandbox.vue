@@ -251,16 +251,14 @@ onBeforeUnmount(discard);
       </dl>
       <div v-if="result?.error" class="sandbox-error" role="group" aria-label="Error">
         <p class="sandbox-error-title">
-          <strong>{{ result.error.name }}</strong
-          ><template v-if="result.error.code">
+          <strong>{{ result.error.name }}</strong><template v-if="result.error.code">
             · <code>{{ result.error.code }}</code></template
           ><template v-if="result.error.line"> · line {{ result.error.line }}</template>
         </p>
         <p v-if="result.error.message" class="sandbox-error-message">{{ result.error.message }}</p>
         <ul v-if="result.error.issues?.length" aria-label="Validation issues">
           <li v-for="(issue, index) in result.error.issues" :key="index">
-            <code>{{ issue.path || '(root)' }}</code
-            >: {{ issue.message }}
+            <code>{{ issue.path || '(root)' }}</code>: {{ issue.message }}
           </li>
         </ul>
         <p v-if="result.error.cause" class="sandbox-error-cause">
