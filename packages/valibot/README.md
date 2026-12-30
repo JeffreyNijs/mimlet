@@ -19,6 +19,11 @@ need to reproduce fixtures; see [Getting started](https://jeffreynijs.github.io/
 npm install --save-dev @mimlet/valibot valibot@1.5.0
 ```
 
+Basic fixtures do not need a separate core install. For examples below that import
+types, named setters or session helpers from `@mimlet/core`, add it as a direct dev
+dependency: `npm install --save-dev @mimlet/core` or `pnpm add --save-dev @mimlet/core`.
+When pinning the adapter, pin the core to the same toolkit version.
+
 ```ts
 import * as v from 'valibot';
 import { fromValibot } from '@mimlet/valibot';

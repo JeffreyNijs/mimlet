@@ -20,6 +20,11 @@ when you need to reproduce fixtures; see [Getting started](https://jeffreynijs.g
 npm install --save-dev @mimlet/zod zod@4.6.6
 ```
 
+Basic fixtures do not need a separate core install. For examples below that import
+types, named setters or session helpers from `@mimlet/core`, add it as a direct dev
+dependency: `npm install --save-dev @mimlet/core` or `pnpm add --save-dev @mimlet/core`.
+When pinning the adapter, pin the core to the same toolkit version.
+
 Zod 4.6.7 is the newest tested version. The supported range is `>=4.6.6 <5`, so a
 newer Zod 4 release installs; `mimlet doctor` reports it as `PEER_VERSION_UNTESTED`
 until it is tested. Newer versions usually work; pin `zod@4.6.6` when you need a

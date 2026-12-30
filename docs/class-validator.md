@@ -14,7 +14,7 @@ One builder serves both kinds of test:
   with a `BuilderValidationError` that names the rejected fields.
 
 ```sh
-npm install --save-dev @mimlet/class-validator class-validator@0.15.1 class-transformer@0.5.1
+npm install --save-dev @mimlet/core @mimlet/class-validator class-validator@0.15.1 class-transformer@0.5.1
 ```
 
 The adapter supports class-validator 0.14.1 through 0.15 and class-transformer 0.5; see
