@@ -98,25 +98,30 @@ export function defineAdapter<S extends StandardSchemaV1, const C extends Adapte
       throw new AdapterDefinitionError('Expected a bounded field metadata array');
     }
     const seen = new Set<string>();
-    fields = Object.freeze(
-      original.fields.map((field) => {
-        text(field?.name, 4096);
-        if (typeof field.required !== 'boolean' || seen.has(field.name)) {
-          throw new AdapterDefinitionError(
-            'Field names must be unique and required must be boolean'
-          );
-        }
-        seen.add(field.name);
-        if (field.description !== undefined) {
-          text(field.description, 4096);
-        }
-        return Object.freeze({
+    const copied: AdapterField[] = [];
+    const count = original.fields.length;
+    for (let index = 0; index < count; index += 1) {
+      if (!Object.hasOwn(original.fields, index)) {
+        throw new AdapterDefinitionError('Expected a dense field metadata array');
+      }
+      const field = original.fields[index];
+      text(field?.name, 4096);
+      if (typeof field.required !== 'boolean' || seen.has(field.name)) {
+        throw new AdapterDefinitionError('Field names must be unique and required must be boolean');
+      }
+      seen.add(field.name);
+      if (field.description !== undefined) {
+        text(field.description, 4096);
+      }
+      copied.push(
+        Object.freeze({
           name: field.name,
           required: field.required,
           ...(field.description === undefined ? {} : { description: field.description }),
-        });
-      })
-    );
+        })
+      );
+    }
+    fields = Object.freeze(copied);
   }
   const native = original.arbitrary;
   if (native !== undefined) {
@@ -130,7 +135,16 @@ export function defineAdapter<S extends StandardSchemaV1, const C extends Adapte
   if (!Array.isArray(limitations) || limitations.length > 1000) {
     throw new AdapterDefinitionError('Expected a bounded limitations array');
   }
-  limitations.forEach((limitation) => text(limitation, 4096));
+  const copiedLimitations: string[] = [];
+  const limitationCount = limitations.length;
+  for (let index = 0; index < limitationCount; index += 1) {
+    if (!Object.hasOwn(limitations, index)) {
+      throw new AdapterDefinitionError('Expected a dense limitations array');
+    }
+    const limitation = limitations[index];
+    text(limitation, 4096);
+    copiedLimitations.push(limitation);
+  }
   const operations = Object.freeze({
     ...original,
     ...(fields ? { fields } : {}),
@@ -152,7 +166,7 @@ export function defineAdapter<S extends StandardSchemaV1, const C extends Adapte
           representation: native.representation,
         })
       : null,
-    limitations: Object.freeze([...limitations]),
+    limitations: Object.freeze(copiedLimitations),
   });
   /**
    * With a `defaultSession`, builds may omit the leading session, and the factory, patch
