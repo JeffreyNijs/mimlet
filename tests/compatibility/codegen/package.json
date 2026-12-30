@@ -10,7 +10,7 @@
     "ajv-formats": "3.0.1",
     "json-schema-faker": "0.6.3",
     "json-schema-to-typescript": "16.0.0",
-    "semver": "7.8.5",
+    "semver": "7.8.6",
     "typescript": "6.0.3"
   },
   "toolkitPackages": [
