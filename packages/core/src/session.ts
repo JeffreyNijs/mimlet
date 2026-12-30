@@ -49,9 +49,17 @@ export class SessionReplayError extends Error {
 const MASK = (1n << 64n) - 1n;
 const SPACE = 1n << 64n;
 const ALGORITHM = 'splitmix64-fnv1a64-utf16-v1' as const;
+const MAX_KEY_LENGTH = 4096;
+const MAX_SCOPE_DEPTH = 64;
+const STRING_TOKEN_PREFIX_LENGTH = `s${MAX_KEY_LENGTH}:`.length;
+// JSON can escape a UTF-16 code unit as six characters. Include the token prefix,
+// quotes, commas and brackets, plus a raw named-counter token after the separator.
+const MAX_NAMESPACE_LENGTH =
+  1 + MAX_SCOPE_DEPTH * (MAX_KEY_LENGTH * 6 + STRING_TOKEN_PREFIX_LENGTH + 3);
+const MAX_NAMED_ID_LENGTH = MAX_NAMESPACE_LENGTH + 1 + MAX_KEY_LENGTH + STRING_TOKEN_PREFIX_LENGTH;
 const safe = (value: number) => Number.isSafeInteger(value);
 function key(value: SessionKey): string {
-  if (typeof value === 'string' && value.length <= 4096) {
+  if (typeof value === 'string' && value.length <= MAX_KEY_LENGTH) {
     return `s${value.length}:${value}`;
   }
   if (typeof value === 'number' && Number.isFinite(value)) {
@@ -187,7 +195,7 @@ function session(state: State, scope: ReadonlyArray<string>): GenerationSession 
   const api: GenerationSession = {
     scope(...names) {
       names.forEach(key);
-      if (scope.length + names.length > 64) {
+      if (scope.length + names.length > MAX_SCOPE_DEPTH) {
         throw new RangeError('Session scope depth exceeds 64');
       }
       return session(state, [...scope, ...names.map(key)]);
@@ -366,7 +374,7 @@ export function restoreSession(
   ) {
     fail();
   }
-  const validToken = (token: string) => {
+  const validToken = (token: unknown) => {
     if (typeof token !== 'string') {
       return false;
     }
@@ -377,9 +385,48 @@ export function restoreSession(
     const match = /^s(0|[1-9][0-9]*):/.exec(token);
     return (
       match !== null &&
-      Number(match[1]) <= 4096 &&
+      Number(match[1]) <= MAX_KEY_LENGTH &&
       token.length - match[0].length === Number(match[1])
     );
+  };
+  const validNamespace = (namespace: string) => {
+    try {
+      const tokens: unknown = JSON.parse(namespace);
+      return (
+        Array.isArray(tokens) &&
+        tokens.length <= MAX_SCOPE_DEPTH &&
+        tokens.every(validToken) &&
+        JSON.stringify(tokens) === namespace
+      );
+    } catch {
+      return false;
+    }
+  };
+  const validTrackedId = (id: string, named: boolean) => {
+    if (id.length > (named ? MAX_NAMED_ID_LENGTH : MAX_NAMESPACE_LENGTH) || id[0] !== '[') {
+      return false;
+    }
+    if (!named) {
+      return validNamespace(id);
+    }
+    // A name can itself contain a pipe or closing bracket. Find the end of the
+    // JSON array outside quoted strings, rather than splitting on a separator.
+    let quoted = false;
+    for (let index = 1; index < id.length; index += 1) {
+      const char = id[index];
+      if (quoted && char === '\\') {
+        index += 1;
+      } else if (char === '"') {
+        quoted = !quoted;
+      } else if (!quoted && char === ']') {
+        return (
+          id[index + 1] === '|' &&
+          validNamespace(id.slice(0, index + 1)) &&
+          validToken(id.slice(index + 2))
+        );
+      }
+    }
+    return false;
   };
   if (!validToken(snapshot.settings.seedToken)) {
     fail();
@@ -399,7 +446,7 @@ export function restoreSession(
   }
   if (
     !Array.isArray(snapshot.scope) ||
-    snapshot.scope.length > 64 ||
+    snapshot.scope.length > MAX_SCOPE_DEPTH ||
     !safe(snapshot.operations) ||
     snapshot.operations < 0 ||
     snapshot.operations > config.maxOperations ||
@@ -423,13 +470,17 @@ export function restoreSession(
     unique: new Map(),
     uniqueCount: 0,
   };
-  const entries = <T>(input: ReadonlyArray<readonly [string, T]>, map: Map<string, T>) => {
+  const entries = <T>(
+    input: ReadonlyArray<readonly [string, T]>,
+    map: Map<string, T>,
+    named: boolean
+  ) => {
     for (const entry of input) {
       if (
         !Array.isArray(entry) ||
         entry.length !== 2 ||
         typeof entry[0] !== 'string' ||
-        entry[0].length > 300_000 ||
+        !validTrackedId(entry[0], named) ||
         map.has(entry[0])
       ) {
         fail();
@@ -438,10 +489,10 @@ export function restoreSession(
       map.set(entry[0], entry[1]);
     }
   };
-  entries(snapshot.streams, state.streams);
-  entries(snapshot.sequences, state.sequences);
+  entries(snapshot.streams, state.streams, false);
+  entries(snapshot.sequences, state.sequences, true);
   const unique = new Map<string, ReadonlyArray<string>>();
-  entries(snapshot.unique, unique);
+  entries(snapshot.unique, unique, true);
   let consumed = 0;
   for (const count of state.streams.values()) {
     if (!safe(count) || count < 0 || count > snapshot.operations) {

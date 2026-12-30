@@ -136,6 +136,53 @@ describe('reproducible execution sessions', () => {
       SessionReplayError
     );
   });
+  it('restores every counter at the maximum supported escaped scope and name lengths', () => {
+    const name = '\u0000'.repeat(4096);
+    const scoped = make().scope(...Array(64).fill(name));
+    scoped.random();
+    scoped.sequence(name);
+    scoped.unique(name, () => 'first');
+    const snapshot = JSON.parse(JSON.stringify(scoped.snapshot()));
+    assert(snapshot.streams[0][0].length > 300_000);
+    const resumed = restoreSession(snapshot, identity);
+    assert.deepEqual(resumed.snapshot(), snapshot);
+    assert.equal(resumed.random(), scoped.random());
+    assert.equal(resumed.sequence(name), scoped.sequence(name));
+    assert.throws(() => resumed.unique(name, () => 'first', { attempts: 1 }), SessionBudgetError);
+    assert.equal(
+      resumed.unique(name, () => 'second'),
+      'second'
+    );
+    // These are one character longer than the longest legal encoded IDs.
+    assert.throws(
+      () => restoreSession({ ...snapshot, streams: [[snapshot.streams[0][0] + ' ', 1]] }, identity),
+      SessionReplayError
+    );
+    assert.throws(
+      () =>
+        restoreSession(
+          {
+            ...snapshot,
+            sequences: [[snapshot.sequences[0][0] + 'x', snapshot.sequences[0][1]]],
+          },
+          identity
+        ),
+      SessionReplayError
+    );
+  });
+  it('distinguishes escaped scope boundaries from raw named-counter separators', () => {
+    const name = 'name]|with|pipes\\and"quotes\u0000';
+    const scoped = make().scope('one]|two', 'back\\slash\t', '"quote"', '\ud800', 1, -0);
+    scoped.random();
+    scoped.sequence(name);
+    scoped.unique(name, () => 'first');
+    const snapshot = JSON.parse(JSON.stringify(scoped.snapshot()));
+    const resumed = restoreSession(snapshot, identity);
+    assert.deepEqual(resumed.snapshot(), snapshot);
+    assert.equal(resumed.random(), scoped.random());
+    assert.equal(resumed.sequence(name), scoped.sequence(name));
+    assert.throws(() => resumed.unique(name, () => 'first', { attempts: 1 }), SessionBudgetError);
+  });
   it('isolates snapshots, restored state, and reference dates', () => {
     const s = make({ configuration: undefined });
     const snapshot = s.snapshot();
@@ -312,37 +359,45 @@ describe('reproducible execution sessions', () => {
       { ...baseline, streams: null },
       { ...baseline, sequences: null },
       { ...baseline, unique: null },
-      { ...baseline, streams: [['x', -1]] },
-      { ...baseline, streams: [['x', 1]] },
+      { ...baseline, streams: [['[]', -1]] },
+      { ...baseline, streams: [['[]', 1]] },
       {
         ...baseline,
         streams: [
-          ['x', 0],
-          ['x', 0],
+          ['[]', 0],
+          ['[]', 0],
         ],
       },
       { ...baseline, streams: [[2, 0]] },
-      { ...baseline, streams: [['x']] },
+      { ...baseline, streams: [['[]']] },
       { ...baseline, streams: [['x'.repeat(300001), 0]] },
-      { ...baseline, sequences: [['x', { start: 0, step: 0, index: 0 }]] },
-      { ...baseline, sequences: [['x', null]] },
-      { ...baseline, unique: [['x', [1]]] },
-      { ...baseline, unique: [['x', ['a', 'a']]] },
-      { ...baseline, unique: [['x', ['a']]] },
-      { ...baseline, unique: [['x', null]] },
-      { ...baseline, settings: { ...baseline.settings, maxKeys: 0 }, streams: [['x', 0]] },
+      { ...baseline, streams: [['["s2:x"]', 0]] },
+      { ...baseline, streams: [['[null]', 0]] },
+      { ...baseline, streams: [['["s1:x",]', 0]] },
+      { ...baseline, streams: [['["s1:x" ]', 0]] },
+      { ...baseline, streams: [[JSON.stringify(Array(65).fill('s1:x')), 0]] },
+      { ...baseline, sequences: [['[]|bad-token', { start: 0, step: 1, index: 0 }]] },
+      { ...baseline, sequences: [['[]x|s1:x', { start: 0, step: 1, index: 0 }]] },
+      { ...baseline, sequences: [['["s1:x"', { start: 0, step: 1, index: 0 }]] },
+      { ...baseline, sequences: [['[]|s1:x', { start: 0, step: 0, index: 0 }]] },
+      { ...baseline, sequences: [['[]|s1:x', null]] },
+      { ...baseline, unique: [['[]|s1:x', [1]]] },
+      { ...baseline, unique: [['[]|s1:x', ['a', 'a']]] },
+      { ...baseline, unique: [['[]|s1:x', ['a']]] },
+      { ...baseline, unique: [['[]|s1:x', null]] },
+      { ...baseline, settings: { ...baseline.settings, maxKeys: 0 }, streams: [['[]', 0]] },
       {
         ...baseline,
         operations: 1,
         streams: [
-          ['a', 1],
-          ['b', 1],
+          ['["s1:a"]', 1],
+          ['["s1:b"]', 1],
         ],
       },
       {
         ...baseline,
         settings: { ...baseline.settings, maxUniqueValues: 0 },
-        unique: [['x', ['a']]],
+        unique: [['[]|s1:x', ['a']]],
       },
     ];
     for (const item of invalid)
