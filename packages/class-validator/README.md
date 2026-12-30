@@ -19,7 +19,7 @@ Install from npm's `latest` tag, which includes betas. Pin exact versions when y
 reproduce fixtures; see [Getting started](https://jeffreynijs.github.io/mimlet/guide/getting-started.html).
 
 ```sh
-npm install --save-dev @mimlet/class-validator class-validator@0.15.1 class-transformer@0.5.1
+npm install --save-dev @mimlet/core @mimlet/class-validator class-validator@0.15.1 class-transformer@0.5.1
 ```
 
 class-transformer's `@Type()` reads decorator metadata through the `reflect-metadata`

@@ -18,6 +18,11 @@ npm install --save-dev @mimlet/zod@0.1.0-beta.9 zod@4.6.6
 npm install --save-dev @mimlet/arktype@0.1.0-beta.9 arktype@2.2.7
 ```
 
+The first fixtures need only the adapter and its peer. To use the session or replay
+helpers imported directly from `@mimlet/core` later in this guide, add the core with
+`npm install --save-dev @mimlet/core@0.1.0-beta.9` (or
+`pnpm add --save-dev @mimlet/core@0.1.0-beta.9`).
+
 ## Zod: typed input, native output
 
 <!-- recipe:zod -->
