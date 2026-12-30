@@ -44,6 +44,20 @@ export type PathValue<T, P> = P extends readonly []
   : P extends readonly [infer K extends keyof T, ...infer R extends readonly PropertyKey[]]
     ? PathValue<T[K], R>
     : never;
+/** At the leaf, use assignment rather than read types for exact optional properties.
+ * Without exactOptionalPropertyTypes, optional-key assignment also accepts undefined.
+ * Pick one property before Required: applying Required to a whole tuple or array can
+ * erase explicit undefined from its elements.
+ */
+type PathAssignmentValue<T, P> = P extends readonly []
+  ? T
+  : P extends readonly [infer K extends keyof T, ...infer R extends readonly PropertyKey[]]
+    ? R extends readonly []
+      ? { value: undefined } extends { value?: string }
+        ? T[K]
+        : Required<Pick<T, K>>[K]
+      : PathAssignmentValue<T[K], R>
+    : never;
 export type OptionalPath<T, Depth extends readonly unknown[] = []> = Depth['length'] extends 8
   ? never
   : {
@@ -81,7 +95,7 @@ type CheckedPath<
 export function setPath<T, const P extends readonly PropertyKey[]>(
   value: T,
   path: P & CheckedPath<NoInfer<T>, P>,
-  replacement: NoInfer<PathValue<T, P>>
+  replacement: NoInfer<PathAssignmentValue<T, P>>
 ): T {
   return update(value, path, replacement, false) as T;
 }

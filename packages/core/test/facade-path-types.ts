@@ -41,7 +41,7 @@ new AsyncClass().build(1);
 const NativeClass = builderClass(() => base);
 expectType<{ age: number }>(new NativeClass().with({ age: '1' }).buildValidated('2'));
 
-import { setPath, omitPath } from '../src/index.js';
+import { setPath, omitPath, type PathValue } from '../src/index.js';
 const nested: {
   profile: { name: string; note?: string };
   rows: Array<{ id: number }>;
@@ -51,6 +51,42 @@ setPath(nested, ['profile', 'name'], 'Ada');
 setPath(nested, ['rows', 0, 'id'], 2);
 setPath(nested, ['tuple', 1], 'y');
 omitPath(nested, ['profile', 'note']);
+// @ts-expect-error An optional string cannot explicitly be assigned undefined in exact mode.
+setPath(nested, ['profile', 'note'], undefined);
+declare const optional: {
+  readonly name?: string;
+  nullable?: string | undefined;
+  required: string | undefined;
+};
+// @ts-expect-error Root-level optional assignment follows the same rule.
+setPath(optional, ['name'], undefined);
+setPath(optional, ['name'], 'Ada');
+setPath(optional, ['nullable'], undefined);
+setPath(optional, ['required'], undefined);
+expectType<typeof optional>(setPath(optional, [], optional));
+expectType<PathValue<typeof optional, readonly ['name']>>(undefined);
+declare const optionalTuple: readonly [name?: string, nullable?: string | undefined];
+// @ts-expect-error Optional tuple elements also obey exact assignment semantics.
+setPath(optionalTuple, [0], undefined);
+setPath(optionalTuple, [1], undefined);
+declare const explicitArray: readonly (string | undefined)[];
+setPath(explicitArray, [0], undefined);
+declare const readonlyDictionary: Readonly<Record<string, string | undefined>>;
+setPath(readonlyDictionary, ['key'], undefined);
+// Generic required/optional and array paths must retain their inferred leaf types.
+function genericRequired<T>(value: { name: T }, name: T) {
+  return setPath(value, ['name'], name);
+}
+function genericOptional<T>(value: { name?: T }, name: T) {
+  return setPath(value, ['name'], name);
+}
+function genericArray<T>(value: readonly T[], item: T) {
+  return setPath(value, [0], item);
+}
+expectType<{ name: number }>(genericRequired({ name: 1 }, 2));
+expectType<{ name?: number }>(genericOptional({ name: 1 }, 2));
+expectType<readonly number[]>(genericArray([1], 2));
+
 // @ts-expect-error Paths preserve leaf types.
 setPath(nested, ['profile', 'name'], 2);
 // @ts-expect-error Unknown paths are not inferred from the replacement.
