@@ -343,6 +343,69 @@ describe('reproducible execution sessions', () => {
       assert.throws(() => make(config));
     }
   });
+  it('rejects malformed persisted settings with the replay error code instead of defaults', () => {
+    const s = make({
+      referenceTime: '2026-01-01T00:00:00.000Z',
+      maxOperations: 3,
+      maxKeys: 2,
+      maxUniqueValues: 1,
+      maxAttempts: 1,
+    });
+    const checkpoint = JSON.parse(JSON.stringify(s.snapshot()));
+    for (const field of Object.keys(checkpoint.settings)) {
+      const missing = Object.fromEntries(
+        Object.entries(checkpoint.settings).filter(([name]) => name !== field)
+      );
+      for (const settings of [missing, { ...checkpoint.settings, [field]: null }]) {
+        assert.throws(() => restoreSession({ ...checkpoint, settings }, identity), {
+          code: 'INVALID_SESSION_REPLAY',
+        });
+      }
+    }
+    for (const [field, value] of [
+      ['referenceTime', 'not-a-date'],
+      ['referenceTime', '2026-01-01'],
+      ['maxOperations', -1],
+      ['maxKeys', 1.25],
+      ['maxUniqueValues', Number.MAX_SAFE_INTEGER + 1],
+      ['maxAttempts', '100'],
+      ['provider', ''],
+      ['configuration', 42],
+      ['fingerprint', ''],
+    ]) {
+      assert.throws(
+        () =>
+          restoreSession(
+            {
+              ...checkpoint,
+              settings: { ...checkpoint.settings, [field]: value },
+            },
+            identity
+          ),
+        SessionReplayError
+      );
+    }
+    const restored = restoreSession(checkpoint, identity);
+    assert.deepEqual(restored.snapshot(), checkpoint);
+    assert.equal(restored.random(), s.random());
+    assert.equal(
+      restored.unique('name', () => 1),
+      1
+    );
+    assert.throws(() => restored.unique('name', () => 2), SessionBudgetError);
+    const defaults = make({ configuration: undefined });
+    assert.equal(defaults.snapshot().settings.referenceTime, '2000-01-01T00:00:00.000Z');
+    assert.equal(defaults.snapshot().settings.maxOperations, 1_000_000);
+    assert.deepEqual(
+      restoreSession(defaults.snapshot(), {
+        fingerprint: identity.fingerprint,
+        provider: identity.provider,
+      }).snapshot(),
+      defaults.snapshot()
+    );
+    assert.throws(() => make({ maxOperations: -1 }), RangeError);
+    assert.throws(() => make({ referenceTime: 'not-a-date' }), TypeError);
+  });
   it('rejects malformed or budget-inconsistent replay state', () => {
     const baseline = make().snapshot();
     const invalid = [

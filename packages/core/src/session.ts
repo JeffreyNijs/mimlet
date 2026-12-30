@@ -431,10 +431,33 @@ export function restoreSession(
   if (!validToken(snapshot.settings.seedToken)) {
     fail();
   }
-  const config = Object.freeze({
-    ...settings({ ...snapshot.settings, seed: '' }),
-    seedToken: snapshot.settings.seedToken,
-  });
+  // Creation options may omit these values; a version-1 checkpoint always records
+  // them. Do not silently substitute defaults for missing or null replay settings.
+  if (
+    typeof snapshot.settings.configuration !== 'string' ||
+    typeof snapshot.settings.referenceTime !== 'string' ||
+    [
+      snapshot.settings.maxOperations,
+      snapshot.settings.maxKeys,
+      snapshot.settings.maxUniqueValues,
+      snapshot.settings.maxAttempts,
+    ].some((value) => typeof value !== 'number')
+  ) {
+    fail();
+  }
+  const config = (() => {
+    try {
+      return Object.freeze({
+        ...settings({ ...snapshot.settings, seed: '' }),
+        seedToken: snapshot.settings.seedToken,
+      });
+    } catch (error) {
+      if (error instanceof TypeError || error instanceof RangeError) {
+        return fail();
+      }
+      throw error;
+    }
+  })();
   if (
     expected.fingerprint !== config.fingerprint ||
     expected.provider !== config.provider ||
