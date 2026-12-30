@@ -141,6 +141,57 @@ it('rejects malformed, unknown and contradictory capability declarations', () =>
   for (const limitations of [{}, Array(1001).fill('x'), ['']])
     assert.throws(() => defineAdapter({ ...definition(), limitations }), AdapterDefinitionError);
 });
+it('rejects holes in field metadata and limitations without reading inherited slots', () => {
+  const field = { name: 'value', required: true };
+  for (const fields of [
+    new Array(2),
+    Object.assign(new Array(3), { 0: field, 2: { name: 'other', required: false } }),
+  ]) {
+    assert.throws(() => defineAdapter(definition({ fields })), {
+      code: 'INVALID_ADAPTER_DEFINITION',
+    });
+  }
+  for (const limitations of [
+    new Array(2),
+    Object.assign(new Array(3), { 0: 'known', 2: 'another' }),
+  ]) {
+    assert.throws(() => defineAdapter({ ...definition(), limitations }), {
+      code: 'INVALID_ADAPTER_DEFINITION',
+    });
+  }
+  let calls = 0;
+  const inherited = new Array(1);
+  Object.setPrototypeOf(
+    inherited,
+    Object.create(Array.prototype, {
+      0: {
+        get() {
+          calls++;
+          return field;
+        },
+      },
+    })
+  );
+  assert.throws(() => defineAdapter(definition({ fields: inherited })), AdapterDefinitionError);
+  assert.throws(
+    () => defineAdapter({ ...definition(), limitations: inherited }),
+    AdapterDefinitionError
+  );
+  assert.equal(calls, 0);
+  const fields = [field];
+  const limitations = ['known'];
+  const touch = () => {
+    throw new Error('Must not run a custom iterator');
+  };
+  fields[Symbol.iterator] = touch;
+  limitations[Symbol.iterator] = touch;
+  const adapter = defineAdapter({ ...definition({ fields }), limitations });
+  assert.deepEqual(adapter.inspect().fields, [field]);
+  assert.deepEqual(adapter.inspect().limitations, ['known']);
+  const empty = defineAdapter({ ...definition({ fields: [] }), limitations: [] });
+  assert.deepEqual(empty.inspect().fields, []);
+  assert.deepEqual(empty.inspect().limitations, []);
+});
 it('runs a shared conformance suite on native checks, transformed outputs and async validation', async () => {
   const adapter = defineAdapter(definition({ checkInput: (value) => typeof value === 'string' }));
   const result = await checkAdapterConformance(adapter, [valid, invalid]);
