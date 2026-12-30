@@ -148,14 +148,24 @@ export async function diagnoseProject(directory: string = process.cwd()): Promis
         'Run doctor in the project directory or pass --project.'
       );
     } else {
+      const projectDependencies = new Map(dependencies(project.data.dependencies));
+      const projectDevDependencies = new Map(dependencies(project.data.devDependencies));
+      const projectOptionalDependencies = new Map(dependencies(project.data.optionalDependencies));
+      const projectPeers = new Map(dependencies(project.data.peerDependencies));
       const declared = new Map(
         [
-          ...dependencies(project.data.dependencies),
-          ...dependencies(project.data.devDependencies),
-          ...dependencies(project.data.optionalDependencies),
-          ...dependencies(project.data.peerDependencies),
+          ...projectDependencies,
+          ...projectOptionalDependencies,
+          ...projectDevDependencies,
+          ...projectPeers,
         ].filter(([name]) => toolkit(name))
       );
+      // Optional dependencies replace ordinary dependencies with the same name.
+      // An explicit dev dependency or a required peer remains required.
+      const requiredAtRoot = (name: string) =>
+        projectDevDependencies.has(name) ||
+        (projectDependencies.has(name) && !projectOptionalDependencies.has(name)) ||
+        (projectPeers.has(name) && project.data.peerDependenciesMeta?.[name]?.optional !== true);
       if (!declared.size) {
         add(
           'NO_MIMLET_PACKAGES',
@@ -166,7 +176,9 @@ export async function diagnoseProject(directory: string = process.cwd()): Promis
           'warning'
         );
       }
-      const queue = [...declared.keys()].sort().map((name) => ({ name, from: project.directory }));
+      const queue: { name: string; from: string; optional?: boolean }[] = [...declared.keys()]
+        .sort()
+        .map((name) => ({ name, from: project.directory, optional: !requiredAtRoot(name) }));
       const visited = new Set<string>();
       let inspected = 0;
       for (const item of queue) {
@@ -175,6 +187,9 @@ export async function diagnoseProject(directory: string = process.cwd()): Promis
         }
         const installed = await locate(item.name, item.from);
         if (!installed) {
+          if (item.optional) {
+            continue;
+          }
           add(
             'PACKAGE_NOT_INSTALLED',
             'A declared Mimlet package is not installed.',

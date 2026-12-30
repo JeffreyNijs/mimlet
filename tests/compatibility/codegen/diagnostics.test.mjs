@@ -60,6 +60,77 @@ describe('project diagnostics from installed metadata', () => {
       assert.deepEqual(JSON.parse(command.stdout), report);
       assert.match(invoke('doctor', '--project', root).stdout, /@mimlet\/custom@1.0.0/);
     }));
+  it('allows omitted project-level optional Mimlet dependencies and peers', () =>
+    temporary(async (root) => {
+      await json(join(root, 'package.json'), {
+        dependencies: { '@mimlet/core': '1.0.0', '@mimlet/optional': '2.0.0' },
+        optionalDependencies: { '@mimlet/optional': '1.0.0' },
+        peerDependencies: { '@mimlet/peer': '1.0.0' },
+        peerDependenciesMeta: { '@mimlet/peer': { optional: true } },
+      });
+      await installed(root, '@mimlet/core');
+      const report = await diagnoseProject(root);
+      assert.equal(report.ok, true);
+      assert.deepEqual(report.diagnostics, []);
+      assert.deepEqual(
+        report.packages.map((pkg) => pkg.name),
+        ['@mimlet/core']
+      );
+      const command = invoke('doctor', '--project', root, '--json');
+      assert.equal(command.status, 0, command.stderr);
+      assert.deepEqual(JSON.parse(command.stdout), report);
+
+      // Optional packages that are present still have their declared versions checked.
+      await installed(root, '@mimlet/optional', { version: '2.0.0' });
+      await installed(root, '@mimlet/peer', { version: '2.0.0' });
+      const mismatches = await diagnoseProject(root);
+      assert.equal(mismatches.ok, false);
+      assert.deepEqual(
+        mismatches.diagnostics
+          .filter((entry) => entry.code === 'DECLARED_VERSION_MISMATCH')
+          .map(({ package: name, expected, actual }) => ({ name, expected, actual })),
+        [
+          { name: '@mimlet/optional', expected: '1.0.0', actual: '2.0.0' },
+          { name: '@mimlet/peer', expected: '1.0.0', actual: '2.0.0' },
+        ]
+      );
+    }));
+  it('does not treat required project declarations as optional merely because of peer metadata', () =>
+    temporary(async (root) => {
+      await json(join(root, 'package.json'), {
+        dependencies: { '@mimlet/regular-peer': '1.0.0' },
+        devDependencies: { '@mimlet/dev': '1.0.0', '@mimlet/peer': '1.0.0' },
+        optionalDependencies: { '@mimlet/dev': '2.0.0', '@mimlet/required-peer': '1.0.0' },
+        peerDependencies: {
+          '@mimlet/peer': '1.0.0',
+          '@mimlet/regular-peer': '1.0.0',
+          '@mimlet/required-peer': '1.0.0',
+        },
+        peerDependenciesMeta: {
+          '@mimlet/peer': { optional: true },
+          '@mimlet/regular-peer': { optional: true },
+        },
+      });
+      const report = await diagnoseProject(root);
+      assert.equal(report.ok, false);
+      assert.deepEqual(
+        report.diagnostics.map(({ code, package: name }) => ({ code, name })),
+        ['@mimlet/dev', '@mimlet/peer', '@mimlet/regular-peer', '@mimlet/required-peer'].map(
+          (name) => ({
+            code: 'PACKAGE_NOT_INSTALLED',
+            name,
+          })
+        )
+      );
+      assert.equal(invoke('doctor', '--project', root, '--json').status, 1);
+      await installed(root, '@mimlet/dev');
+      await installed(root, '@mimlet/peer');
+      await installed(root, '@mimlet/regular-peer');
+      await installed(root, '@mimlet/required-peer');
+      const installedReport = await diagnoseProject(root);
+      assert.equal(installedReport.ok, true);
+      assert.deepEqual(installedReport.diagnostics, []);
+    }));
   it('reports stale installs, incompatible peers, missing dependencies and unsupported Node', () =>
     temporary(async (root) => {
       await json(join(root, 'package.json'), {
