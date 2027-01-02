@@ -11,17 +11,98 @@ const markdown = computed(() => withBase(`/${page.value.relativePath}`));
 let searchObserver: MutationObserver | undefined;
 let background: HTMLElement | undefined;
 let previousInert = false;
+let stopSearchTracking: (() => void) | undefined;
 function restoreBackground() {
   if (background) background.inert = previousInert;
   background = undefined;
 }
 onMounted(() => {
-  const labelSearch = () => {
-    const overlay = globalThis.document.querySelector('.VPLocalSearchBox');
-    if (!overlay) {
-      restoreBackground();
+  const document = globalThis.document;
+  const getOverlay = () => document.querySelector('.VPLocalSearchBox');
+  let searchOpen = false;
+  let opener: HTMLElement | undefined;
+  let followingResult = false;
+  let focusFrame: number | undefined;
+  const cancelFocusReturn = () => {
+    if (focusFrame !== undefined) globalThis.cancelAnimationFrame(focusFrame);
+    focusFrame = undefined;
+  };
+  const recordOpener = (element: HTMLElement | undefined) => {
+    cancelFocusReturn();
+    opener = element;
+    followingResult = false;
+  };
+  // Capture before VitePress opens the teleported modal and focuses its input.
+  const onClick = (event: MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const overlay = getOverlay();
+    if (overlay) {
+      if (overlay.contains(target) && target.closest('a.result')) followingResult = true;
+    } else {
+      const button = target.closest<HTMLElement>('#local-search button.DocSearch-Button');
+      if (button) recordOpener(button);
+    }
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    const overlay = getOverlay();
+    const target = event.target;
+    if (overlay) {
+      // Match VitePress's Enter selection: non-submit buttons retain their own action.
+      if (
+        event.key === 'Enter' &&
+        !event.isComposing &&
+        !(target instanceof HTMLButtonElement && target.type !== 'submit') &&
+        overlay.querySelector('a.result.selected')
+      ) {
+        followingResult = true;
+      }
       return;
     }
+    const editing =
+      target instanceof HTMLElement &&
+      (target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName));
+    if (
+      (event.key === 'k' && (event.ctrlKey || event.metaKey)) ||
+      (event.key === '/' && !editing)
+    ) {
+      const active = document.activeElement;
+      recordOpener(active instanceof HTMLElement && active !== document.body ? active : undefined);
+    }
+  };
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('keydown', onKeyDown, true);
+  stopSearchTracking = () => {
+    cancelFocusReturn();
+    document.removeEventListener('click', onClick, true);
+    document.removeEventListener('keydown', onKeyDown, true);
+  };
+  const labelSearch = () => {
+    const overlay = getOverlay();
+    if (!overlay) {
+      restoreBackground();
+      if (!searchOpen) return;
+      searchOpen = false;
+      const returnTo = opener;
+      opener = undefined;
+      // Search's native focus trap returns focus before our inert background is
+      // restored. Retry only on dismissal and only if nothing else took focus.
+      if (returnTo && !followingResult) {
+        focusFrame = globalThis.requestAnimationFrame(() => {
+          focusFrame = undefined;
+          if (
+            returnTo.isConnected &&
+            !getOverlay() &&
+            (document.activeElement === document.body || document.activeElement === returnTo)
+          ) {
+            returnTo.focus({ preventScroll: true });
+          }
+        });
+      }
+      followingResult = false;
+      return;
+    }
+    searchOpen = true;
     if (!background) {
       background = globalThis.document.querySelector<HTMLElement>('.Layout') ?? undefined;
       if (background) {
@@ -29,6 +110,8 @@ onMounted(() => {
         background.inert = true;
       }
     }
+    // The mobile close control is inside a form; it must not select a result on Enter.
+    overlay.querySelector('.back-button')?.setAttribute('type', 'button');
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', 'Search Mimlet documentation');
@@ -64,6 +147,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   searchObserver?.disconnect();
+  stopSearchTracking?.();
   restoreBackground();
 });
 </script>
