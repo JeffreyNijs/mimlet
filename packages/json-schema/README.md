@@ -178,7 +178,7 @@ process keeps prepared generators and reuses one for equal content:
   compiled validator and copies of the schema, typically 40 to 100 KB for a generated
   API response schema, so the default keeps a few tens of MB at most.
 - **Scope and versions.** The store is on `globalThis` under
-  `Symbol.for('mimlet.generators.v3')`, with one store per package version and cache
+  `Symbol.for('mimlet.generators.v4')`, with one store per package version and cache
   schema revision. Distinct package versions or incompatible preparation-store shapes
   in one process never share entries, even during same-version development. It survives a
   module that is evaluated again in the same realm, such as Vitest with `isolate: false` and
@@ -233,6 +233,15 @@ any schema-position references retains its identity even when its unused diction
 projection. Roots containing references conservatively version when the root or any prepared
 supplied reference projection may change, including entries not reached in a particular draw.
 Ordinary unchanged absolute and root-local reference graphs remain compatible.
+Legacy tuple and schema-dependency pointer targets follow their actual normalized
+provider layout (tuple items and additional items, schema-valued dependencies).
+Only a reachable corrected pointer adds a separate replay configuration marker;
+unrelated prepared dictionary entries and unchanged local/modern pointers retain
+their old identity. If reach cannot be proven from a prepared schema-position
+target, the marker errs on the side of invalidating a potentially changed
+projection. Literal property/definition names and data paths are not rewritten.
+Ambiguous competing resource IDs/aliases and unrepresentable or missing targets
+are not newly remapped.
 
 A numeric `+0` and `-0` in a sampled `const` or `enum` can produce distinct
 JavaScript values. Their fingerprints now distinguish the signs across profiles.

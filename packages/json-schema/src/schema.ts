@@ -353,6 +353,11 @@ export function dialect(source: JsonSchema, requested?: SchemaDialect): SchemaDi
 /** Ajv registers a document at its explicit root ID, or otherwise at its retrieval key. */
 export const normalizeId = (id: string): string => id.replace(/#\/?$/, '');
 export type UriResolver = (base: string, reference: string) => string;
+/** Original node and native-decoded fragment for a normalized legacy node. */
+export interface LegacySource {
+  readonly schema: JsonSchemaObject;
+  readonly fragment?: string;
+}
 interface ReferenceScope {
   readonly resolve: UriResolver;
   readonly retrieval?: string;
@@ -361,6 +366,7 @@ interface ReferenceScope {
   readonly preserveRootFragments?: boolean;
   readonly onProjectionChange: () => void;
   readonly onReference?: () => void;
+  readonly legacySources?: WeakMap<object, LegacySource>;
 }
 
 /** Legacy definitions are renamed only at schema keyword positions, not at arbitrary
@@ -484,6 +490,7 @@ export function prepare(
       throw new SchemaPreparationError('Nested dialect changes are not supported', path);
     }
     const result: Record<string, unknown> = {};
+    let originalFragment: string | undefined;
     for (const [name, value] of Object.entries(schema)) {
       if (extensions.has(name)) {
         continue;
@@ -519,6 +526,7 @@ export function prepare(
             });
           }
           if (selected !== 'draft-2020-12') {
+            originalFragment = fragment;
             fragment = normalizedDefinitionsPointer(fragment);
           }
         }
@@ -644,6 +652,10 @@ export function prepare(
         maximum.maxStringLength
       );
     }
+    scope.legacySources?.set(result, {
+      schema,
+      ...(originalFragment === undefined ? {} : { fragment: originalFragment }),
+    });
     return result as JsonSchema;
   }
   return visit(source as JsonSchema, '', rootBase);
@@ -653,12 +665,15 @@ export function prepare(
 export function providerResources(
   root: JsonSchema,
   documents: ReadonlyMap<string, JsonSchema>,
-  anonymousRoot?: string
+  anonymousRoot?: string,
+  onResource?: (uri: string, schema: JsonSchema) => void
 ): ReadonlyMap<string, JsonSchema> {
   const resources = new Map<string, JsonSchema>();
   // Ajv's registered IDs take precedence over a retrieval alias when they coincide.
   for (const [uri, schema] of documents) {
-    resources.set(normalizeId(uri), schema);
+    const key = normalizeId(uri);
+    onResource?.(key, schema);
+    resources.set(key, schema);
   }
   const declared = new Set<string>();
   const visit = (schema: JsonSchema): void => {
@@ -666,6 +681,7 @@ export function providerResources(
       return;
     }
     if (typeof schema.$id === 'string' && schema.$id && !schema.$id.includes('#')) {
+      onResource?.(schema.$id, schema);
       if (!declared.has(schema.$id)) {
         declared.add(schema.$id);
         resources.set(schema.$id, schema);
@@ -690,9 +706,255 @@ export function providerResources(
         ''
       );
     }
+    onResource?.(anonymousRoot, root);
     resources.set(anonymousRoot, root);
   }
   return resources;
+}
+const isSchema = (value: unknown): value is JsonSchema =>
+  typeof value === 'boolean' || (!!value && typeof value === 'object' && !Array.isArray(value));
+
+/**
+ * Follow the native-decoded original pointer through the actual raw target. Rewrite only
+ * paths that enter a legacy layout which prepare has moved. The existing definitions
+ * projection is retained; no property/definition names or arbitrary data paths are changed.
+ */
+function legacyLayoutPointer(
+  fragment: string,
+  original: JsonSchemaObject
+): { fragment: string; source: JsonSchema } | undefined {
+  if (!fragment.startsWith('/')) {
+    return undefined;
+  }
+  const parts = fragment.slice(1).split('/');
+  const keys = unpointer(fragment);
+  let schema: JsonSchema = original;
+  let changed = false;
+  for (let index = 0; index < keys.length; index += 1) {
+    const keyword = keys[index] ?? '';
+    if (typeof schema === 'boolean' || !Object.hasOwn(schema, keyword)) {
+      return undefined;
+    }
+    const value: unknown = schema[keyword];
+    let child: unknown;
+    if (maps.has(keyword) || keyword === 'dependencies') {
+      // The old normalizer maps both names onto one map; don't guess where two coexist.
+      if (
+        ((keyword === 'definitions' || keyword === '$defs') &&
+          Object.hasOwn(schema, 'definitions') &&
+          Object.hasOwn(schema, '$defs')) ||
+        ((keyword === 'dependencies' || keyword === 'dependentSchemas') &&
+          Object.hasOwn(schema, 'dependencies') &&
+          Object.hasOwn(schema, 'dependentSchemas'))
+      ) {
+        return undefined;
+      }
+      const key = keys[index + 1];
+      if (
+        !value ||
+        typeof value !== 'object' ||
+        Array.isArray(value) ||
+        key === undefined ||
+        !Object.hasOwn(value, key)
+      ) {
+        return undefined;
+      }
+      child = (value as Record<string, unknown>)[key];
+      if (keyword === 'definitions') {
+        parts[index] = '$defs';
+      } else if (keyword === 'dependencies') {
+        // Property dependency arrays are not schemas.
+        if (!isSchema(child)) {
+          return undefined;
+        }
+        parts[index] = 'dependentSchemas';
+        changed = true;
+      }
+      index += 1;
+    } else if (arrays.has(keyword) || (keyword === 'items' && Array.isArray(value))) {
+      const key = keys[index + 1];
+      if (
+        !Array.isArray(value) ||
+        key === undefined ||
+        !/^(0|[1-9][0-9]*)$/.test(key) ||
+        !Object.hasOwn(value, key)
+      ) {
+        return undefined;
+      }
+      child = value[Number(key)];
+      if (keyword === 'items') {
+        parts[index] = 'prefixItems';
+        changed = true;
+      }
+      index += 1;
+    } else if (keyword === 'additionalItems') {
+      if (!Array.isArray(schema.items)) {
+        return undefined;
+      }
+      child = value;
+      parts[index] = 'items';
+      changed = true;
+    } else if (singles.has(keyword) || keyword === 'items') {
+      child = value;
+    } else {
+      return undefined;
+    }
+    if (!isSchema(child)) {
+      return undefined;
+    }
+    schema = child;
+  }
+  return changed ? { fragment: `/${parts.join('/')}`, source: schema } : undefined;
+}
+
+function pointerTarget(root: unknown, fragment: string): unknown {
+  let target = root;
+  if (fragment !== '' && !fragment.startsWith('/')) {
+    return undefined;
+  }
+  for (const key of unpointer(fragment)) {
+    if (!target || typeof target !== 'object' || !Object.hasOwn(target, key)) {
+      return undefined;
+    }
+    target = (target as Record<string, unknown>)[key];
+  }
+  return target;
+}
+
+/** A data-only projection; use precisely the same resource node/alias lookup as generation. */
+export function legacyReferenceProjection(
+  root: JsonSchema,
+  documents: ReadonlyMap<string, JsonSchema>,
+  originals: WeakMap<object, LegacySource>,
+  ambiguous: ReadonlySet<string>,
+  anonymousRoot?: string
+): { root: JsonSchema; documents: ReadonlyMap<string, JsonSchema>; changed: boolean } {
+  const resources = providerResources(root, documents, anonymousRoot);
+  const changedNodes = new WeakSet<object>();
+  const knownNodes = new WeakSet<object>();
+  let anyChanged = false;
+  const rewrite = (schema: JsonSchema): JsonSchema => {
+    if (typeof schema === 'boolean') {
+      return schema;
+    }
+    let copy: Record<string, unknown> | undefined;
+    let pointerChanged = false;
+    const set = (key: string, value: unknown): void => {
+      copy ??= { ...schema };
+      copy[key] = value;
+    };
+    for (const [key, value] of Object.entries(schema)) {
+      if (key === '$ref' && typeof value === 'string') {
+        const original = originals.get(schema);
+        const hash = value.indexOf('#');
+        const uri = hash < 0 ? value : value.slice(0, hash);
+        const owner = uri === '' ? root : resources.get(uri);
+        const target = owner && typeof owner === 'object' ? originals.get(owner) : undefined;
+        if (original?.fragment !== undefined && target && !ambiguous.has(uri)) {
+          const translated = legacyLayoutPointer(original.fragment, target.schema);
+          if (translated !== undefined) {
+            const destination = pointerTarget(owner, translated.fragment);
+            // The prepared node must be the actual original target, not a coincidentally
+            // named node or a map overwritten by another vocabulary.
+            const sameTarget =
+              typeof destination === 'boolean'
+                ? destination === translated.source
+                : !!destination &&
+                  typeof destination === 'object' &&
+                  originals.get(destination)?.schema === translated.source;
+            const corrected = `${uri}#${translated.fragment}`;
+            if (sameTarget && corrected !== value) {
+              set(key, corrected);
+              pointerChanged = true;
+              anyChanged = true;
+            }
+          }
+        }
+      } else if (maps.has(key)) {
+        let mapCopy: Record<string, JsonSchema> | undefined;
+        const map = value as Record<string, JsonSchema>;
+        for (const [name, child] of Object.entries(map)) {
+          const corrected = rewrite(child);
+          if (corrected !== child) {
+            mapCopy ??= { ...map };
+            mapCopy[name] = corrected;
+          }
+        }
+        if (mapCopy) {
+          set(key, mapCopy);
+        }
+      } else if (arrays.has(key)) {
+        const list = value as JsonSchema[];
+        const corrected = list.map(rewrite);
+        if (corrected.some((child, index) => child !== list[index])) {
+          set(key, corrected);
+        }
+      } else if (singles.has(key) || key === 'items') {
+        const corrected = rewrite(value as JsonSchema);
+        if (corrected !== value) {
+          set(key, corrected);
+        }
+      }
+    }
+    const result = (copy as JsonSchemaObject | undefined) ?? schema;
+    if (pointerChanged) {
+      changedNodes.add(result);
+    }
+    knownNodes.add(result);
+    return result;
+  };
+  const correctedRoot = rewrite(root);
+  let correctedDocuments: Map<string, JsonSchema> | undefined;
+  for (const [uri, schema] of documents) {
+    const corrected = rewrite(schema);
+    if (corrected !== schema) {
+      correctedDocuments ??= new Map(documents);
+      correctedDocuments.set(uri, corrected);
+    }
+  }
+  const projectedDocuments = correctedDocuments ?? documents;
+  if (!anyChanged) {
+    return { root, documents, changed: false };
+  }
+  // An unrelated entry in a supplied dictionary must not change replay. Follow actual
+  // schema-bearing children and corrected ref targets; enter definitions only via a target.
+  // If a target is unresolved, do not claim proven unchanged semantics.
+  const projected = providerResources(correctedRoot, projectedDocuments, anonymousRoot);
+  const visited = new WeakSet<object>();
+  const pending = [correctedRoot];
+  let changed = false;
+  while (pending.length > 0) {
+    const schema = pending.pop();
+    if (schema === undefined || typeof schema === 'boolean' || visited.has(schema)) {
+      continue;
+    }
+    visited.add(schema);
+    if (changedNodes.has(schema)) {
+      changed = true;
+      break;
+    }
+    if (typeof schema.$ref === 'string') {
+      const hash = schema.$ref.indexOf('#');
+      const uri = hash < 0 ? schema.$ref : schema.$ref.slice(0, hash);
+      const fragment = hash < 0 ? '' : schema.$ref.slice(hash + 1);
+      const target = pointerTarget(uri === '' ? correctedRoot : projected.get(uri), fragment);
+      if (!isSchema(target) || (typeof target === 'object' && !knownNodes.has(target))) {
+        changed = true;
+        break;
+      }
+      pending.push(target);
+    }
+    for (const [key, value] of Object.entries(schema)) {
+      if (maps.has(key) && key !== '$defs') {
+        pending.push(...Object.values(value as Record<string, JsonSchema>));
+      } else if (arrays.has(key)) {
+        pending.push(...(value as JsonSchema[]));
+      } else if ((singles.has(key) && key !== 'contentSchema') || key === 'items') {
+        pending.push(value as JsonSchema);
+      }
+    }
+  }
+  return { root: correctedRoot, documents: projectedDocuments, changed };
 }
 export function fingerprint(value: unknown): string {
   function canonical(v: unknown): string {
