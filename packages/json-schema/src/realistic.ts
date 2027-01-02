@@ -1,5 +1,5 @@
 import type { GenerationSession } from '@mimlet/core';
-import { copyJson, resolveUri, unpointer, type JsonSchema, type SchemaLimits } from './schema.js';
+import { copyJson, normalizeId, unpointer, type JsonSchema, type SchemaLimits } from './schema.js';
 
 /** Part of the replay identity. Change it whenever realistic candidates change. */
 export const realisticIdentity = 'realistic-v1';
@@ -94,20 +94,22 @@ interface Document {
 function recursion(documents: readonly Document[]) {
   const byUri = new Map<string, Document>();
   for (const document of documents) {
-    byUri.set(resolveUri(document.uri, ''), document);
+    byUri.set(normalizeId(document.uri), document);
     if (record(document.schema) && typeof document.schema.$id === 'string') {
-      byUri.set(resolveUri(document.schema.$id, document.uri), document);
+      byUri.set(document.schema.$id, document);
     }
   }
   const base = (document: Document) =>
     record(document.schema) && typeof document.schema.$id === 'string'
-      ? resolveUri(document.schema.$id, document.uri)
+      ? document.schema.$id
       : document.uri;
   const target = (reference: string, document: Document): Node | boolean | typeof unresolved => {
     if (document.nestedIds) {
       return unresolved;
     }
-    const resolved = resolveUri(reference, base(document));
+    // The prepared provider references already carry their effective resource URI and
+    // decoded pointer. Only explicitly preserved root-local fragments need their owner.
+    const resolved = reference.startsWith('#') ? `${base(document)}${reference}` : reference;
     const hash = resolved.indexOf('#');
     const uri = hash < 0 ? resolved : resolved.slice(0, hash);
     const fragment = hash < 0 ? '' : resolved.slice(hash + 1);
@@ -116,13 +118,7 @@ function recursion(documents: readonly Document[]) {
       return unresolved;
     }
     let value: unknown = owner.schema;
-    let path: string[];
-    try {
-      path = unpointer(decodeURIComponent(fragment));
-    } catch {
-      return unresolved;
-    }
-    for (const key of path) {
+    for (const key of unpointer(fragment)) {
       if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) {
         return unresolved;
       }
@@ -338,7 +334,8 @@ function hint(schema: JsonSchema, risky: (schema: unknown) => boolean): void {
 export function realisticHints(
   source: JsonSchema,
   references: ReadonlyMap<string, JsonSchema>,
-  maximum: Required<SchemaLimits>
+  maximum: Required<SchemaLimits>,
+  anonymousRoot?: string
 ): { readonly schema: JsonSchema; readonly references: Map<string, JsonSchema> } {
   const hasNestedIds = (schema: unknown, depth = 0): boolean => {
     if (Array.isArray(schema)) {
@@ -363,7 +360,7 @@ export function realisticHints(
     const copy = copyJson(schema, maximum) as JsonSchema;
     return { uri, schema: copy, nestedIds: hasNestedIds(copy) };
   };
-  const root = document('', source);
+  const root = document(anonymousRoot ?? '', source);
   const supplied = [...references].map(([uri, schema]) => document(uri, schema));
   const risky = recursion([root, ...supplied]);
   for (const { schema } of [root, ...supplied]) {

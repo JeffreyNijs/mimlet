@@ -350,13 +350,54 @@ export function dialect(source: JsonSchema, requested?: SchemaDialect): SchemaDi
   }
   return found ?? requested ?? 'draft-2020-12';
 }
+/** Ajv registers a document at its explicit root ID, or otherwise at its retrieval key. */
+export const normalizeId = (id: string): string => id.replace(/#\/?$/, '');
+export type UriResolver = (base: string, reference: string) => string;
+interface ReferenceScope {
+  readonly resolve: UriResolver;
+  readonly retrieval?: string;
+  /** Private generation-only ID for an anonymous root when external definitions can shadow it. */
+  readonly anonymousRoot?: string;
+  readonly preserveRootFragments?: boolean;
+  readonly onProjectionChange: () => void;
+  readonly onReference?: () => void;
+}
+
+/** Legacy definitions are renamed only at schema keyword positions, not at arbitrary
+ * pointer components (a property or definition name can itself be "definitions"). */
+function normalizedDefinitionsPointer(fragment: string): string {
+  if (!fragment.startsWith('/')) {
+    return fragment;
+  }
+  const parts = fragment.slice(1).split('/');
+  for (let index = 0; index < parts.length; index += 1) {
+    const keyword = parts[index] ?? '';
+    if (keyword === 'definitions') {
+      parts[index] = '$defs';
+    }
+    if (maps.has(keyword) || arrays.has(keyword) || keyword === 'dependencies') {
+      // A map name or array index follows the keyword before entering its child schema.
+      index += 1;
+    } else if (keyword === 'items') {
+      if (/^(0|[1-9][0-9]*)$/.test(parts[index + 1] ?? '')) {
+        index += 1;
+      }
+    } else if (!singles.has(keyword) && keyword !== 'additionalItems') {
+      // This is not a schema-bearing keyword. Do not rewrite any literal-data path.
+      break;
+    }
+  }
+  return `/${parts.join('/')}`;
+}
+
 /** Normalize draft-07 only for the generation backend; validation keeps the original dialect. */
 export function prepare(
   source: unknown,
   selected: SchemaDialect,
   maximum: Required<SchemaLimits>,
-  knownFormats?: ReadonlySet<string>,
-  extensions: ReadonlySet<string> = new Set()
+  knownFormats: ReadonlySet<string> | undefined,
+  extensions: ReadonlySet<string>,
+  scope: ReferenceScope
 ): JsonSchema {
   if (typeof source === 'boolean') {
     return source;
@@ -364,12 +405,42 @@ export function prepare(
   if (typeof source !== 'object' || source === null || Array.isArray(source)) {
     throw new SchemaPreparationError('A schema must be a boolean or JSON object', '');
   }
-  function visit(schema: JsonSchema, path: string): JsonSchema {
+  const root = source as JsonSchemaObject;
+  const rootBase = normalizeId((typeof root.$id === 'string' && root.$id) || scope.retrieval || '');
+  const rootResource = normalizeId(scope.retrieval ?? '') || rootBase || scope.anonymousRoot || '';
+  function resolved(base: string, reference: string, path: string): string {
+    try {
+      return scope.resolve(base, reference);
+    } catch (cause) {
+      throw new SchemaPreparationError('Invalid reference URI', path, { cause });
+    }
+  }
+  function visit(
+    schema: JsonSchema,
+    path: string,
+    inherited: string,
+    separateDraw = false
+  ): JsonSchema {
     if (typeof schema === 'boolean') {
       return schema;
     }
     if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
       throw new SchemaPreparationError('Invalid subschema', path);
+    }
+    const base =
+      path !== '' && typeof schema.$id === 'string'
+        ? normalizeId(resolved(inherited, normalizeId(schema.$id), `${path}/$id`))
+        : inherited;
+    if (typeof schema.$id === 'string') {
+      // Ajv uses the document's own ID as its base, not as a ref from its retrieval key.
+      if (path === '') {
+        resolved('', schema.$id, '/$id');
+      }
+      // A nested resource registry and explicitly scoped local references replace
+      // the old incomplete lookup. Don't silently continue an old replay across it.
+      if (path !== '' || (scope.retrieval && normalizeId(scope.retrieval) !== base)) {
+        scope.onProjectionChange();
+      }
     }
     const allowed = new Set([
       ...common,
@@ -429,11 +500,53 @@ export function prepare(
         continue;
       }
       if (name === '$ref') {
+        scope.onReference?.();
         if (typeof value !== 'string') {
           throw new SchemaPreparationError('A reference must be a string', path);
         }
-        result[name] =
+        // The provider does not receive a base URI in its resolver callback. Resolve here,
+        // while walking actual schema positions, and keep the original validator/identity intact.
+        const uri = resolved(base, value, `${path}/$ref`);
+        const hash = uri.indexOf('#');
+        const document = hash < 0 ? uri : uri.slice(0, hash);
+        let fragment = hash < 0 ? undefined : uri.slice(hash + 1);
+        if (fragment !== undefined) {
+          try {
+            fragment = decodeURIComponent(fragment);
+          } catch (cause) {
+            throw new SchemaPreparationError('Invalid reference URI fragment', `${path}/$ref`, {
+              cause,
+            });
+          }
+          if (selected !== 'draft-2020-12') {
+            fragment = normalizedDefinitionsPointer(fragment);
+          }
+        }
+        const local = value.startsWith('#');
+        const ownDocument =
+          base === rootBase &&
+          (local || document === normalizeId(resolved('', rootBase, `${path}/$ref`)));
+        // A root with no ID may still need a private alias, so a fetched document's $defs
+        // cannot shadow a later local pointer in the generator's shared registry. For an
+        // explicit retrieval alias, use that exact key for pointers into the same document.
+        const resource = ownDocument
+          ? local && scope.preserveRootFragments
+            ? ''
+            : rootResource
+          : document;
+        const projected = `${resource}${fragment === undefined ? '' : `#${fragment}`}`;
+        const previous =
           selected !== 'draft-2020-12' ? value.replace(/#\/definitions\//g, '#/$defs/') : value;
+        if (projected !== previous || (resource !== '' && fragment !== undefined) || separateDraw) {
+          scope.onProjectionChange();
+        }
+        result[name] = projected;
+      } else if (name === '$id') {
+        const projected = typeof value === 'string' ? base || value : value;
+        if (projected !== value) {
+          scope.onProjectionChange();
+        }
+        result[name] = projected;
       } else if (maps.has(name)) {
         if (!value || typeof value !== 'object' || Array.isArray(value)) {
           throw new SchemaPreparationError('Invalid subschema map', path);
@@ -447,7 +560,7 @@ export function prepare(
             );
           }
           Object.defineProperty(children, key, {
-            value: visit(child, `${path}/${name}/${pointer(key)}`),
+            value: visit(child, `${path}/${name}/${pointer(key)}`, base, separateDraw),
             enumerable: true,
           });
         }
@@ -460,16 +573,23 @@ export function prepare(
           throw new SchemaPreparationError('Tuple items require draft-07 or draft-2019-09', path);
         }
         result[name === 'items' ? 'prefixItems' : name] = value.map((s, i) =>
-          visit(s, `${path}/${name}/${i}`)
+          visit(s, `${path}/${name}/${i}`, base, separateDraw)
         );
         if (name === 'items') {
           result.items = visit(
             (schema.additionalItems ?? true) as JsonSchema,
-            `${path}/additionalItems`
+            `${path}/additionalItems`,
+            base,
+            separateDraw
           );
         }
       } else if (singles.has(name) || name === 'items') {
-        result[name] = visit(value as JsonSchema, `${path}/${name}`);
+        result[name] = visit(
+          value as JsonSchema,
+          `${path}/${name}`,
+          base,
+          separateDraw || name === 'propertyNames'
+        );
       } else if (name === 'additionalItems') {
         // Normalized together with tuple-form items. Ignored for non-tuples in draft-07.
       } else if (name === 'dependencies') {
@@ -488,7 +608,7 @@ export function prepare(
           Object.defineProperty(Array.isArray(child) ? required : schemas, key, {
             value: Array.isArray(child)
               ? child
-              : visit(child, `${path}/dependencies/${pointer(key)}`),
+              : visit(child, `${path}/dependencies/${pointer(key)}`, base, separateDraw),
             enumerable: true,
           });
         }
@@ -526,7 +646,53 @@ export function prepare(
     }
     return result as JsonSchema;
   }
-  return visit(source as JsonSchema, '');
+  return visit(source as JsonSchema, '', rootBase);
+}
+
+/** Index actual prepared resource nodes; aliases are lookup keys, never rewritten source data. */
+export function providerResources(
+  root: JsonSchema,
+  documents: ReadonlyMap<string, JsonSchema>,
+  anonymousRoot?: string
+): ReadonlyMap<string, JsonSchema> {
+  const resources = new Map<string, JsonSchema>();
+  // Ajv's registered IDs take precedence over a retrieval alias when they coincide.
+  for (const [uri, schema] of documents) {
+    resources.set(normalizeId(uri), schema);
+  }
+  const declared = new Set<string>();
+  const visit = (schema: JsonSchema): void => {
+    if (typeof schema === 'boolean') {
+      return;
+    }
+    if (typeof schema.$id === 'string' && schema.$id && !schema.$id.includes('#')) {
+      if (!declared.has(schema.$id)) {
+        declared.add(schema.$id);
+        resources.set(schema.$id, schema);
+      }
+    }
+    for (const [name, value] of Object.entries(schema)) {
+      if (maps.has(name)) {
+        Object.values(value as Record<string, JsonSchema>).forEach(visit);
+      } else if (arrays.has(name)) {
+        (value as JsonSchema[]).forEach(visit);
+      } else if (singles.has(name) || name === 'items') {
+        visit(value as JsonSchema);
+      }
+    }
+  };
+  documents.forEach(visit);
+  visit(root);
+  if (anonymousRoot !== undefined) {
+    if (resources.has(anonymousRoot)) {
+      throw new SchemaPreparationError(
+        'Private root resource conflicts with a supplied resource',
+        ''
+      );
+    }
+    resources.set(anonymousRoot, root);
+  }
+  return resources;
 }
 export function fingerprint(value: unknown): string {
   function canonical(v: unknown): string {
@@ -555,23 +721,21 @@ export function fingerprint(value: unknown): string {
   return `json-fnv1a64-v1:${high.toString(16).padStart(8, '0')}${low.toString(16).padStart(8, '0')}`;
 }
 
-/** Resolve a reference the way an offline validator does; unresolvable bases stay textual. */
-export function resolveUri(reference: string, base: string): string {
-  let resolved: string;
-  try {
-    resolved = new URL(reference, base || undefined).href;
-  } catch {
-    resolved = reference.startsWith('#') ? `${base.replace(/#.*$/, '')}${reference}` : reference;
-  }
-  return resolved.endsWith('#') ? resolved.slice(0, -1) : resolved;
-}
 const dataKeywords = new Set(['const', 'enum', 'default', 'examples']);
 /** Find where the schema or one of its references uses a `$ref` that resolves to `target`. */
 export function locateReference(
   target: string,
-  documents: ReadonlyArray<readonly [reference: string | undefined, schema: unknown]>
+  documents: ReadonlyArray<readonly [reference: string | undefined, schema: unknown]>,
+  resolver: UriResolver
 ): { readonly reference?: string; readonly schemaPath: string } | undefined {
-  const wanted = resolveUri(target, '');
+  const resolve = (base: string, reference: string): string | undefined => {
+    try {
+      return normalizeId(resolver(base, reference));
+    } catch {
+      return undefined;
+    }
+  };
+  const wanted = resolve('', target);
   for (const [reference, schema] of documents) {
     const visit = (node: unknown, base: string, path: string): string | undefined => {
       if (!node || typeof node !== 'object') {
@@ -579,8 +743,18 @@ export function locateReference(
       }
       const record = node as Record<string, unknown>;
       const array = Array.isArray(node);
-      const scope = !array && typeof record.$id === 'string' ? resolveUri(record.$id, base) : base;
-      if (!array && typeof record.$ref === 'string' && resolveUri(record.$ref, scope) === wanted) {
+      const scope =
+        !array && typeof record.$id === 'string'
+          ? path === ''
+            ? normalizeId(record.$id || base)
+            : (resolve(base, record.$id) ?? base)
+          : base;
+      if (
+        !array &&
+        typeof record.$ref === 'string' &&
+        wanted !== undefined &&
+        resolve(scope, record.$ref) === wanted
+      ) {
         return `${path}/$ref`;
       }
       for (const [key, child] of Object.entries(node)) {

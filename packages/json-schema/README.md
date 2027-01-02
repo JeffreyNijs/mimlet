@@ -178,9 +178,10 @@ process keeps prepared generators and reuses one for equal content:
   compiled validator and copies of the schema, typically 40 to 100 KB for a generated
   API response schema, so the default keeps a few tens of MB at most.
 - **Scope and versions.** The store is on `globalThis` under
-  `Symbol.for('mimlet.generators.v1')`, with one store per package version, so two
-  versions in one process never share entries. It survives a module that is
-  evaluated again in the same realm, such as Vitest with `isolate: false` and
+  `Symbol.for('mimlet.generators.v2')`, with one store per package version and cache
+  schema revision. Distinct package versions or incompatible preparation-store shapes
+  in one process never share entries, even during same-version development. It survives a
+  module that is evaluated again in the same realm, such as Vitest with `isolate: false` and
   `vi.resetModules()`, or a dev server reloading a mock module. A worker thread,
   child process, browser frame or `vm` context has its own `globalThis` and starts
   empty; Vitest's default isolation runs each spec file in a new worker.
@@ -223,6 +224,15 @@ concurrent writers and a way to stay out of browsers. That is not done for now.
 
 `references` is an explicit URI-to-schema dictionary. No remote resolver, network
 request, filesystem reader, or schema-derived executable configuration is installed.
+Relative references and JSON Pointer fragments follow the native validator's resource scope:
+a document's own ID, or its retrieval URI when it has no ID. Nested IDs change that scope.
+Named anchors remain unsupported. If correcting URI or resource scoping changes the built-in
+sampling projection, the replay configuration is versioned so older affected checkpoints fail
+explicitly rather than assume the corrected projection produces the same sequence. A root without
+any schema-position references retains its identity even when its unused dictionary changes
+projection. Roots containing references conservatively version when the root or any prepared
+supplied reference projection may change, including entries not reached in a particular draw.
+Ordinary unchanged absolute and root-local reference graphs remain compatible.
 The dictionary can hold more schemas than the root uses, such as a whole OpenAPI
 component set: only the references the schema reaches, directly or through other
 references, are compiled. A reference that cannot be prepared fails the adapter only

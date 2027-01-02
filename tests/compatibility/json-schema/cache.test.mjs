@@ -58,9 +58,32 @@ describe('shared generator preparation in the packed package', () => {
 
   it('keeps a versioned store on globalThis', () => {
     observe();
-    const registry = globalThis[Symbol.for('mimlet.generators.v1')];
+    const registry = globalThis[Symbol.for('mimlet.generators.v2')];
     assert.ok(registry instanceof Map);
     assert.ok(registry.has(`@mimlet/json-schema@${manifest.version}`));
+  });
+
+  it('ignores a previous preparation-store shape even at the same package version', () => {
+    const probe = `const oldSymbol = Symbol.for('mimlet.generators.v1');
+const newSymbol = Symbol.for('mimlet.generators.v2');
+const name = ${JSON.stringify(`@mimlet/json-schema@${manifest.version}`)};
+const incompatible = { get() { throw new Error('incompatible old cache read'); }, set() { throw new Error('incompatible old cache write'); } };
+const previous = new Map([[name, { prepared: incompatible, validators: incompatible }]]);
+globalThis[oldSymbol] = previous;
+const { configureGeneratorCache, jsonSchemaAdapter } = await import('@mimlet/json-schema');
+const base = 'https://example.invalid/schema/';
+const references = { [base+'one.json']: { $ref: 'two.json' }, [base+'two.json']: { const: 'TWO' } };
+const first = jsonSchemaAdapter({ const: 'unrelated' }, { references }).create();
+const second = jsonSchemaAdapter({ $ref: base+'one.json' }, { references }).create();
+console.log(JSON.stringify({ first, second, entries: configureGeneratorCache().entries,
+  previousUntouched: globalThis[oldSymbol] === previous, newStore: globalThis[newSymbol].has(name) }));`;
+    assert.deepEqual(JSON.parse(child(probe, {})), {
+      first: 'unrelated',
+      second: 'TWO',
+      entries: 2,
+      previousUntouched: true,
+      newStore: true,
+    });
   });
 
   it('reads MIMLET_GENERATOR_CACHE when the store is created', () => {
@@ -116,7 +139,7 @@ try {
   });
 
   it('falls back to a store of its own when the registry is not usable', () => {
-    const occupied = `globalThis[Symbol.for('mimlet.generators.v1')] = 'taken';
+    const occupied = `globalThis[Symbol.for('mimlet.generators.v2')] = 'taken';
 const { configureGeneratorCache, jsonSchemaAdapter } = await import('@mimlet/json-schema');
 console.log(jsonSchemaAdapter({ type: 'integer', minimum: 5, maximum: 5 }).create(), configureGeneratorCache().entries);`;
     assert.equal(child(occupied, {}), '5 1');
