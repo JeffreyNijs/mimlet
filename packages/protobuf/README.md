@@ -1,9 +1,9 @@
 # Native Protobuf fixtures
 
 `protobufAdapter(protoTextOrReflectionJSON, messageName, options)` creates fixtures
-and binary codecs using the pinned `protobufjs@8.8.0`. `fromProtobuf` returns the
-shared immutable schema builder. No filesystem import, URL fetch, RPC, or network
-operation is performed. Imports, including well-known types, are explicit virtual
+and binary codecs using the pinned `protobufjs@8.8.1`. The previously published beta.9
+package pins 8.8.0. `fromProtobuf` returns the shared immutable schema builder. No
+filesystem import, URL fetch, RPC, or network operation is performed. Imports, including well-known types, are explicit virtual
 files supplied through `imports`; relative traversal cannot escape that virtual
 root. `imports` keys are paths resolved against the importing file. A missing import
 fails with a message that names the key to add and the file that imports it, for
@@ -44,9 +44,12 @@ unknown fixture fields are rejected. No process-global native settings are chang
 Profiles are minimal (required fields only), random, boundary, and declared defaults.
 Lists/maps have a configured bounded length. Recursive optional messages terminate;
 required recursion exceeding the budget fails. Sessions preserve deterministic
-field streams for the same schema/options/provider version. A session-less build
-starts from the adapter's seed-1 `session()`; a `name` option gives a builder its own
-session-less values. Metadata exposes field
+field streams for the same schema/options/provider identity. The generation identity
+retains `test-builders/protobufjs@8.8.0/v1` for replay of unchanged parsed schemas;
+its schema fingerprint rejects changes to the parsed shape. `metadata.nativeVersion`
+reports the actual pinned runtime (8.8.1), not the legacy replay identifier. A
+session-less build starts from the adapter's seed-1 `session()`; a `name` option gives
+a builder its own session-less values. Metadata exposes field
 numbers, presence, oneofs and service method types/streaming flags without creating
 an RPC client. Field names are preserved by default; `keepCase: false` opts into
 native camelCase naming.

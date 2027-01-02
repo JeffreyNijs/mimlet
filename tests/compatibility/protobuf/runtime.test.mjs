@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 import protobuf from 'protobufjs';
 import { protobufAdapter, fromProtobuf, ProtobufFixtureError } from '@mimlet/protobuf';
@@ -65,6 +66,9 @@ describe('native Protobuf representations and binary round trips', () => {
     cloned.child.label = 'changed';
     assert.equal(value.o[0], 0);
     assert.equal(value.child.label, 'child');
+    const adapterRequire = createRequire(import.meta.resolve('@mimlet/protobuf'));
+    assert.equal(p.metadata.nativeVersion, adapterRequire('protobufjs/package.json').version);
+    assert.equal(p.identity.provider, 'test-builders/protobufjs@8.8.0/v1');
     assert.equal(p.metadata.network, false);
     assert.equal(p.metadata.integers64, 'bigint');
     assert.equal(p.metadata.fields.find((f) => f.name === 'tracked').presence, true);
