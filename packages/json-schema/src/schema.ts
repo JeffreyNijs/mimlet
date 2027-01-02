@@ -733,7 +733,9 @@ export function producerFingerprint(
   sampling: JsonSchema,
   preparedReferences: ReadonlyMap<string, JsonSchema>,
   usesReferences: boolean,
-  observesRawInput: boolean
+  observesRawInput: boolean,
+  assertionKeywords: ReadonlySet<string>,
+  selected: SchemaDialect
 ): string {
   const legacy = fingerprint({ schema: source, references });
   const slots: Array<readonly [path: string, sign: 'positive-zero' | 'negative-zero']> = [];
@@ -770,6 +772,46 @@ export function producerFingerprint(
       }
     }
   };
+  // Custom assertion callbacks receive the original constraint, not the sampling
+  // projection (which deliberately strips extensions). Walk raw schema positions only:
+  // annotation values, property names and instance-data objects are not assertions.
+  const visitAssertions = (schema: JsonSchema, path: string): void => {
+    if (typeof schema === 'boolean') {
+      return;
+    }
+    for (const [name, value] of Object.entries(schema)) {
+      if (
+        selected === 'draft-07' &&
+        schema.$ref !== undefined &&
+        !['$id', '$schema', '$ref', 'definitions'].includes(name)
+      ) {
+        continue;
+      }
+      const childPath = `${path}/${pointer(name)}`;
+      if (assertionKeywords.has(name)) {
+        data(value, childPath);
+      } else if (maps.has(name) || name === 'dependencies') {
+        if ((name === '$defs' || name === 'definitions') && !usesReferences) {
+          continue;
+        }
+        for (const [key, child] of Object.entries(value as Record<string, JsonSchema | string[]>)) {
+          if (!Array.isArray(child)) {
+            visitAssertions(child, `${childPath}/${pointer(key)}`);
+          }
+        }
+      } else if (arrays.has(name) || (name === 'items' && Array.isArray(value))) {
+        (value as JsonSchema[]).forEach((child, index) =>
+          visitAssertions(child, `${childPath}/${index}`)
+        );
+      } else if (
+        (singles.has(name) && (name !== 'contentSchema' || usesReferences)) ||
+        name === 'items' ||
+        (name === 'additionalItems' && Array.isArray(schema.items))
+      ) {
+        visitAssertions(value as JsonSchema, childPath);
+      }
+    }
+  };
   if (observesRawInput) {
     // Explicit providers receive the entire raw schema and dictionary and can even observe
     // signed structural counts; the built-in generation projection does not sample them.
@@ -780,6 +822,17 @@ export function producerFingerprint(
     if (usesReferences) {
       for (const [uri, schema] of preparedReferences) {
         visit(schema, `/references/${pointer(uri)}`);
+      }
+    }
+    if (assertionKeywords.size > 0) {
+      visitAssertions(source, '/schema');
+      if (usesReferences) {
+        for (const uri of preparedReferences.keys()) {
+          const schema = references[uri];
+          if (schema !== undefined) {
+            visitAssertions(schema, `/references/${pointer(uri)}`);
+          }
+        }
       }
     }
   }

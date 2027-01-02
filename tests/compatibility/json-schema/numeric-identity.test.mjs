@@ -459,3 +459,295 @@ describe('signed numeric schema producer identity', () => {
     }
   });
 });
+
+// Additional captured official beta.9 checkpoints for custom assertion constraints and annotations.
+const assertionHistorical = {
+  assertion: [
+    {
+      identity: {
+        fingerprint: 'json-fnv1a64-v1:266b728feebd0e4e',
+        provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+        configuration: 'json-fnv1a64-v1:813442845760e1d0',
+      },
+      operations: 2,
+      streams: [
+        [
+          '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:266b728feebd0e4e","s32:json-fnv1a64-v1:813442845760e1d0"]',
+          2,
+        ],
+      ],
+      next: [2, 2, 2, 2, 2],
+    },
+    {
+      identity: {
+        fingerprint: 'json-fnv1a64-v1:266b728feebd0e4e',
+        provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+        configuration: 'json-fnv1a64-v1:813442845760e1d0',
+      },
+      operations: 10,
+      streams: [
+        [
+          '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:266b728feebd0e4e","s32:json-fnv1a64-v1:813442845760e1d0"]',
+          10,
+        ],
+      ],
+      next: [1, 1, 1, 1, 1],
+    },
+  ],
+  referenceAssertion: [
+    {
+      identity: {
+        fingerprint: 'json-fnv1a64-v1:06b36464a0dae1c7',
+        provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+        configuration: 'json-fnv1a64-v1:813442845760e1d0',
+      },
+      operations: 4,
+      streams: [
+        [
+          '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:06b36464a0dae1c7","s32:json-fnv1a64-v1:813442845760e1d0"]',
+          4,
+        ],
+      ],
+      next: [2, 2, 2, 2, 2],
+    },
+    {
+      identity: {
+        fingerprint: 'json-fnv1a64-v1:06b36464a0dae1c7',
+        provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+        configuration: 'json-fnv1a64-v1:813442845760e1d0',
+      },
+      operations: 3,
+      streams: [
+        [
+          '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:06b36464a0dae1c7","s32:json-fnv1a64-v1:813442845760e1d0"]',
+          3,
+        ],
+      ],
+      next: [1, 1, 1, 1, 1],
+    },
+  ],
+  annotation: [
+    {
+      identity: {
+        fingerprint: 'json-fnv1a64-v1:9561f874e727539b',
+        provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+        configuration: 'json-fnv1a64-v1:f739ed04afd4f071',
+      },
+      operations: 2,
+      streams: [
+        [
+          '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:9561f874e727539b","s32:json-fnv1a64-v1:f739ed04afd4f071"]',
+          2,
+        ],
+      ],
+      next: [
+        {
+          'x-sign': 1,
+          other: 1,
+        },
+        {
+          'x-sign': 1,
+          other: 2,
+        },
+        {
+          'x-sign': 1,
+          other: 2,
+        },
+        {
+          'x-sign': 2,
+          other: 1,
+        },
+        {
+          'x-sign': 2,
+          other: 2,
+        },
+      ],
+    },
+    {
+      identity: {
+        fingerprint: 'json-fnv1a64-v1:9561f874e727539b',
+        provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+        configuration: 'json-fnv1a64-v1:f739ed04afd4f071',
+      },
+      operations: 2,
+      streams: [
+        [
+          '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:9561f874e727539b","s32:json-fnv1a64-v1:f739ed04afd4f071"]',
+          2,
+        ],
+      ],
+      next: [
+        {
+          'x-sign': 1,
+          other: 1,
+        },
+        {
+          'x-sign': 1,
+          other: 2,
+        },
+        {
+          'x-sign': 1,
+          other: 2,
+        },
+        {
+          'x-sign': 2,
+          other: 1,
+        },
+        {
+          'x-sign': 2,
+          other: 2,
+        },
+      ],
+    },
+  ],
+};
+
+describe('custom assertion signed constraints', () => {
+  const keyword = (constraint, value) =>
+    Object.is(constraint.zero, -0) ? value === 1 : value === 2;
+  const options = {
+    keywords: { 'x-sign': keyword },
+    extensionIdentity: 'sign-validator/v1',
+    maxAttempts: 100,
+  };
+  const doc = (z) => ({ type: 'integer', enum: [1, 2], 'x-sign': { zero: z } });
+  const uri = `${base}assertion.json`;
+  afterEach(() => {
+    clearGeneratorCache();
+    configureGeneratorCache({ maxEntries: 256 });
+  });
+  for (const [name, make] of [
+    ['assertion', (z) => jsonSchemaAdapter(doc(z), options)],
+    [
+      'referenceAssertion',
+      (z) => jsonSchemaAdapter({ $ref: uri }, { ...options, references: { [uri]: doc(z) } }),
+    ],
+  ]) {
+    it(`${name}: rejects both historical constraints and replays its own value`, () => {
+      for (const maxEntries of [0, 256]) {
+        configureGeneratorCache({ maxEntries });
+        const adapters = [make(0), make(-0)];
+        assert.notEqual(adapters[0].identity.fingerprint, adapters[1].identity.fingerprint);
+        for (const [index, adapter] of adapters.entries()) {
+          const expected = index === 0 ? 2 : 1;
+          assert.equal(adapter.check(expected), true);
+          assert.equal(adapter.check(3 - expected), false);
+          for (const entry of assertionHistorical[name]) {
+            assert.throws(() => restoreSession(checkpoint(entry), adapter.identity), {
+              code: 'INVALID_SESSION_REPLAY',
+            });
+          }
+          const saved = assertReplay(
+            adapter,
+            (v) => v === expected,
+            (v) => assert.equal(v, expected)
+          );
+          assert.throws(() => restoreSession(saved, adapters[1 - index].identity), {
+            code: 'INVALID_SESSION_REPLAY',
+          });
+        }
+      }
+    });
+  }
+  it('uses the raw nested assertion, beyond ordinary annotations and property-name data', () => {
+    const make = (z) =>
+      jsonSchemaAdapter(
+        {
+          type: 'object',
+          properties: {
+            'x-sign': { type: 'integer', enum: [1, 2] },
+            other: { type: 'integer', enum: [1, 2], 'x-note': { 'x-sign': { zero: z } } },
+          },
+          required: ['x-sign', 'other'],
+          additionalProperties: false,
+        },
+        { ...options, annotations: ['x-note'] }
+      );
+    for (const maxEntries of [0, 256]) {
+      configureGeneratorCache({ maxEntries });
+      for (const [index, z] of [0, -0].entries()) {
+        const adapter = make(z),
+          historical = assertionHistorical.annotation[index];
+        assert.deepEqual(adapter.identity, historical.identity);
+        const restored = restoreSession(checkpoint(historical), adapter.identity);
+        assert.deepEqual(
+          Array.from({ length: 5 }, () => adapter.create(restored)),
+          historical.next
+        );
+      }
+    }
+  });
+  it('ignores inactive custom annotations, property names and unreachable assertions without references', () => {
+    const make = (z) =>
+      jsonSchemaAdapter(
+        {
+          type: 'object',
+          properties: { 'x-sign': { type: 'string', minLength: z } },
+          required: ['x-sign'],
+          $defs: { unused: doc(z) },
+          contentSchema: doc(z),
+        },
+        { ...options, references: { [uri]: doc(z) } }
+      );
+    const [a, b] = [make(0), make(-0)];
+    assert.deepEqual(a.identity, b.identity);
+    assert.match(a.identity.fingerprint, /^json-fnv1a64-v1:/);
+    assert.deepEqual(a.create(a.session(42)), b.create(b.session(42)));
+  });
+  it('tracks a custom assertion beneath a contentSchema when expressly referenced', () => {
+    const make = (z) =>
+      jsonSchemaAdapter({ contentSchema: doc(z), $ref: '#/contentSchema' }, options);
+    const [a, b] = [make(0), make(-0)];
+    assert.notEqual(a.identity.fingerprint, b.identity.fingerprint);
+    assert.equal(a.create(), 2);
+    assert.equal(b.create(), 1);
+    assert.equal(a.check(1), false);
+    assert.equal(b.check(2), false);
+  });
+  it('visits local definitions, nested property assertions and older tuple/dependency positions', () => {
+    const cases = [
+      (z) => jsonSchemaAdapter({ $defs: { child: doc(z) }, $ref: '#/$defs/child' }, options),
+      (z) =>
+        jsonSchemaAdapter(
+          { type: 'object', properties: { child: doc(z) }, required: ['child'] },
+          options
+        ),
+      (z) =>
+        jsonSchemaAdapter(
+          {
+            $schema: 'http://json-schema.org/draft-07/schema#',
+            type: 'array',
+            items: [doc(z)],
+            minItems: 1,
+            maxItems: 1,
+          },
+          options
+        ),
+      (z) =>
+        jsonSchemaAdapter(
+          {
+            $schema: 'http://json-schema.org/draft-07/schema#',
+            type: 'object',
+            properties: { child: { enum: [1, 2] } },
+            required: ['child'],
+            dependencies: { child: { properties: { child: doc(z) } } },
+          },
+          options
+        ),
+    ];
+    for (const make of cases) {
+      const [a, b] = [make(0), make(-0)];
+      assert.notEqual(a.identity.fingerprint, b.identity.fingerprint);
+      for (const [index, adapter] of [a, b].entries()) {
+        const value = adapter.create();
+        const actual = Array.isArray(value)
+          ? value[0]
+          : typeof value === 'object'
+            ? value.child
+            : value;
+        assert.equal(actual, index === 0 ? 2 : 1);
+        assert.equal(adapter.check(value), true);
+      }
+    }
+  });
+});

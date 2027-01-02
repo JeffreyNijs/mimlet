@@ -316,3 +316,85 @@ message Right { optional float value=1 [default=${right}]; }`;
     });
   }
 });
+
+// Captured from official beta.9: native accepts these scalar collection default options
+// but collection elements are drawn independently of them.
+const ignoredCollectionHistorical = {
+  identity: {
+    fingerprint:
+      '{"shape":{"nested":{"Defaults":{"edition":"proto2","fields":{"f":{"rule":"repeated","type":"float","id":1,"options":{"default":0}},"d":{"keyType":"string","type":"double","id":2,"options":{"default":0}}}}}},"message":".Defaults"}',
+    provider: 'test-builders/protobufjs@8.8.0/v1',
+    configuration:
+      '{"profile":"defaults","listLength":2,"maxDepth":16,"maxNodes":10000,"maxBytes":1000000}',
+  },
+  operations: 8,
+  streams: [
+    ['["s9:.Defaults","s1:d","n:0"]', 2],
+    ['["s9:.Defaults","s1:d","n:1"]', 2],
+    ['["s9:.Defaults","s1:f","n:0"]', 2],
+    ['["s9:.Defaults","s1:f","n:1"]', 2],
+  ],
+  next: [
+    {
+      f: [0.40792202949523926, 0.49080565571784973],
+      d: {
+        key0: 0.5340637025018473,
+        key1: 0.36885427195135423,
+      },
+    },
+    {
+      f: [0.7202779054641724, 0.35082587599754333],
+      d: {
+        key0: 0.4891470401064386,
+        key1: 0.24755867603555115,
+      },
+    },
+    {
+      f: [0.4064770042896271, 0.6035488843917847],
+      d: {
+        key0: 0.22311022895632526,
+        key1: 0.5251702708903985,
+      },
+    },
+    {
+      f: [0.5721763968467712, 0.653454601764679],
+      d: {
+        key0: 0.4526310752144529,
+        key1: 0.9259279507007167,
+      },
+    },
+    {
+      f: [0.45977583527565, 0.33254584670066833],
+      d: {
+        key0: 0.7951350055433006,
+        key1: 0.6428101632154998,
+      },
+    },
+  ],
+};
+
+it('preserves ignored direct scalar repeated/map defaults, while preserving collection draws and native validation', () => {
+  for (const z of [0, -0]) {
+    const source = {
+      nested: {
+        Defaults: {
+          edition: 'proto2',
+          fields: {
+            f: { rule: 'repeated', type: 'float', id: 1, options: { default: z } },
+            d: { keyType: 'string', type: 'double', id: 2, options: { default: z } },
+          },
+        },
+      },
+    };
+    const adapter = make(source);
+    assert.deepEqual(adapter.identity, ignoredCollectionHistorical.identity);
+    const restored = restoreSession(checkpoint(ignoredCollectionHistorical), adapter.identity);
+    const values = Array.from({ length: 5 }, () => adapter.create(restored));
+    assert.deepEqual(values, ignoredCollectionHistorical.next);
+    for (const value of values) {
+      assert.equal(adapter.check(value), true);
+      assert.equal(native(source).verify(value), null);
+      assert.deepEqual(adapter.decode(adapter.encode(value)), value);
+    }
+  }
+});

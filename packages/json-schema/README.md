@@ -239,11 +239,14 @@ A numeric `+0` and `-0` in a `const`, `enum`, `default`, `examples`, `minimum`, 
 new identity domain for both signs, across profiles, because the old fingerprint
 could not distinguish them. Old ambiguous checkpoints fail explicitly. Ordinary
 structural counts (such as `minItems: 0`) and exclusive bounds retain the old
-identity. For built-in generation, supplied references/definitions are considered
-conservatively when the root uses references; a root without references does not
-version an unused reference dictionary or definition. An explicit custom provider
-can inspect every raw schema and reference value, so any numeric zero in that input
-is included in the signed-number identity boundary.
+identity. Registered custom assertion keywords also include numeric zero in their
+raw constraints, because the validator callback may distinguish the signs;
+non-asserting annotations do not. For built-in generation and validation, any
+schema-position reference in the root conservatively includes all prepared supplied
+references/definitions, including unused entries. A root without schema-position
+references does not version an unused reference dictionary or definition. An
+explicit custom provider can inspect every raw schema and reference value, so any
+numeric zero in that input is included in the signed-number identity boundary.
 
 The dictionary can hold more schemas than the root uses, such as a whole OpenAPI
 component set: only the references the schema reaches, directly or through other

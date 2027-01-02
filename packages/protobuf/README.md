@@ -59,8 +59,8 @@ Native explicit float/double defaults can distinguish `+0` from `-0`, and parsed
 Previously their JSON fingerprints collapsed. These default slots in the selected
 message's reachable type graph now use a versioned identity across profiles; old
 ambiguous checkpoints fail instead of resuming against a different default. Other
-field types, ordinary numeric defaults, and unrelated message definitions keep the
-existing fingerprint and replay sequence.
+field types, ordinary numeric defaults, ignored scalar collection defaults, and
+unrelated message definitions keep the existing fingerprint and replay sequence.
 
 Budgets bound schema text, imports, decoded/generated structure, repeated values,
 strings and buffers. Encoded input size is checked before decoding and encoded

@@ -147,6 +147,8 @@ export function protobufFingerprint(shape: unknown, type: Type): string {
     visited.add(message);
     for (const field of message.fieldsArray) {
       if (
+        !field.repeated &&
+        !(field instanceof protobuf.MapField) &&
         (field.type === 'float' || field.type === 'double') &&
         field.options &&
         Object.hasOwn(field.options, 'default')

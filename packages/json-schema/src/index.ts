@@ -532,7 +532,9 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
         sampling,
         context.normalizedReferences,
         rootHasReferences,
-        provider !== undefined
+        provider !== undefined,
+        new Set(Object.keys(keywords)),
+        selected
       ),
       provider: provider?.id ?? defaultProviderIdentity,
       configuration: fingerprint({
