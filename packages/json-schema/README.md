@@ -239,7 +239,9 @@ Only a reachable corrected pointer adds a separate replay configuration marker;
 unrelated prepared dictionary entries and unchanged local/modern pointers retain
 their old identity. If reach cannot be proven from a prepared schema-position
 target, the marker errs on the side of invalidating a potentially changed
-projection. Literal property/definition names and data paths are not rewritten.
+projection. Literal property/definition names and opaque data-path suffixes are
+left intact; a shifted schema prefix may be corrected only when the original
+and prepared target are proven to be the same node.
 Ambiguous competing resource IDs/aliases and unrepresentable or missing targets
 are not newly remapped.
 

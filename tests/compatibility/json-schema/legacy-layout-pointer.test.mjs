@@ -300,6 +300,146 @@ cases.push(
   ]
 );
 
+cases.push(
+  ...[
+    [
+      'shifted data suffix local',
+      {
+        $schema: 'http://json-schema.org/draft-07/schema#',
+        definitions: {
+          box: {
+            type: 'array',
+            items: [
+              {
+                const: {
+                  items: [
+                    {
+                      definitions: {
+                        a: {
+                          const: 'DATA',
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+        $ref: '#/definitions/box/items/0/const/items/0/definitions/a',
+      },
+      {},
+      'DATA',
+      true,
+    ],
+    [
+      'shifted data suffix external',
+      {
+        $schema: 'http://json-schema.org/draft-07/schema#',
+        $ref: 'https://example.invalid/review/alias.json#/definitions/box/items/0/const/items/0/definitions/a',
+      },
+      {
+        'https://example.invalid/review/alias.json': {
+          $id: 'https://example.invalid/review/alias.json',
+          definitions: {
+            box: {
+              type: 'array',
+              items: [
+                {
+                  const: {
+                    items: [
+                      {
+                        definitions: {
+                          a: {
+                            const: 'DATA',
+                          },
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+      'DATA',
+      true,
+    ],
+    [
+      'unshifted data with unused legacy doc',
+      {
+        $schema: 'http://json-schema.org/draft-07/schema#',
+        definitions: {
+          box: {
+            const: {
+              items: [
+                {
+                  definitions: {
+                    a: {
+                      const: 'DATA',
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+        $ref: '#/definitions/box/const/items/0/definitions/a',
+      },
+      {
+        'https://example.invalid/review/unused.json': {
+          $id: 'https://example.invalid/review/unused.json',
+          definitions: {
+            box: {
+              type: 'array',
+              items: [
+                {
+                  const: 'TUPLE',
+                },
+              ],
+            },
+          },
+          $ref: '#/definitions/box/items/0',
+        },
+      },
+      'DATA',
+      false,
+    ],
+    [
+      'raw data reference to corrected document',
+      {
+        $schema: 'http://json-schema.org/draft-07/schema#',
+        definitions: {
+          box: {
+            const: {
+              $ref: 'https://example.invalid/review/unused.json',
+            },
+          },
+        },
+        $ref: '#/definitions/box/const',
+      },
+      {
+        'https://example.invalid/review/unused.json': {
+          $id: 'https://example.invalid/review/unused.json',
+          definitions: {
+            box: {
+              type: 'array',
+              items: [
+                {
+                  const: 'TUPLE',
+                },
+              ],
+            },
+          },
+          $ref: '#/definitions/box/items/0',
+        },
+      },
+      'TUPLE',
+      true,
+    ],
+  ]
+);
 const conflicts = (reverse) => {
   const a = base + 'conflict-a.json',
     b = base + 'conflict-b.json',
@@ -978,6 +1118,75 @@ const history = {
       next: [5, 2, 8, 4, 2],
     },
     published: 'same',
+  },
+  'shifted data suffix local': {
+    main: {
+      identity: {
+        fingerprint: 'json-fnv1a64-v1:331cc765c3401303',
+        provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+        configuration: 'json-fnv1a64-v1:36ad6c35775921ee',
+      },
+      operations: 20,
+      streams: [
+        [
+          '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:331cc765c3401303","s32:json-fnv1a64-v1:36ad6c35775921ee"]',
+          20,
+        ],
+      ],
+      failure: 'SCHEMA_GENERATION_FAILED',
+    },
+  },
+  'shifted data suffix external': {
+    main: {
+      identity: {
+        fingerprint: 'json-fnv1a64-v1:054e1ef1e8bc469e',
+        provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+        configuration: 'json-fnv1a64-v1:6107f7e3913a11ac',
+      },
+      operations: 20,
+      streams: [
+        [
+          '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:054e1ef1e8bc469e","s32:json-fnv1a64-v1:6107f7e3913a11ac"]',
+          20,
+        ],
+      ],
+      failure: 'SCHEMA_GENERATION_FAILED',
+    },
+  },
+  'unshifted data with unused legacy doc': {
+    main: {
+      identity: {
+        fingerprint: 'json-fnv1a64-v1:71f53b18c19980cb',
+        provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+        configuration: 'json-fnv1a64-v1:6107f7e3913a11ac',
+      },
+      operations: 2,
+      streams: [
+        [
+          '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:71f53b18c19980cb","s32:json-fnv1a64-v1:6107f7e3913a11ac"]',
+          2,
+        ],
+      ],
+      first: ['DATA', 'DATA'],
+      next: ['DATA', 'DATA', 'DATA', 'DATA', 'DATA'],
+    },
+  },
+  'raw data reference to corrected document': {
+    main: {
+      identity: {
+        fingerprint: 'json-fnv1a64-v1:1f5703d3f0626193',
+        provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+        configuration: 'json-fnv1a64-v1:6107f7e3913a11ac',
+      },
+      operations: 20,
+      streams: [
+        [
+          '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:1f5703d3f0626193","s32:json-fnv1a64-v1:6107f7e3913a11ac"]',
+          20,
+        ],
+      ],
+      failure: 'SCHEMA_GENERATION_FAILED',
+    },
   },
   conflicts: [
     {

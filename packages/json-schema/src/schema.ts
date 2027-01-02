@@ -797,7 +797,14 @@ function legacyLayoutPointer(
     } else if (singles.has(keyword) || keyword === 'items') {
       child = value;
     } else {
-      return undefined;
+      // A native JSON Pointer can enter opaque instance data. After a proven
+      // shifted schema prefix, retain the entire literal suffix without treating
+      // its keys as vocabulary, and verify the actual retained data node later.
+      if (!changed) {
+        return undefined;
+      }
+      const source = pointerTarget(schema, `/${parts.slice(index).join('/')}`);
+      return isSchema(source) ? { fragment: `/${parts.join('/')}`, source } : undefined;
     }
     if (!isSchema(child)) {
       return undefined;
@@ -819,6 +826,23 @@ function pointerTarget(root: unknown, fragment: string): unknown {
     target = (target as Record<string, unknown>)[key];
   }
   return target;
+}
+
+/** An opaque pointer target without any possible ref cannot reach a changed resource. */
+function hasPotentialReference(root: object): boolean {
+  const pending: unknown[] = [root];
+  const visited = new WeakSet<object>();
+  while (pending.length > 0) {
+    const value = pending.pop();
+    if (value && typeof value === 'object' && !visited.has(value)) {
+      visited.add(value);
+      if (Object.hasOwn(value, '$ref')) {
+        return true;
+      }
+      pending.push(...Object.values(value));
+    }
+  }
+  return false;
 }
 
 /** A data-only projection; use precisely the same resource node/alias lookup as generation. */
@@ -857,11 +881,10 @@ export function legacyReferenceProjection(
             // The prepared node must be the actual original target, not a coincidentally
             // named node or a map overwritten by another vocabulary.
             const sameTarget =
-              typeof destination === 'boolean'
-                ? destination === translated.source
-                : !!destination &&
-                  typeof destination === 'object' &&
-                  originals.get(destination)?.schema === translated.source;
+              destination === translated.source ||
+              (!!destination &&
+                typeof destination === 'object' &&
+                originals.get(destination)?.schema === translated.source);
             const corrected = `${uri}#${translated.fragment}`;
             if (sameTarget && corrected !== value) {
               set(key, corrected);
@@ -938,11 +961,21 @@ export function legacyReferenceProjection(
       const uri = hash < 0 ? schema.$ref : schema.$ref.slice(0, hash);
       const fragment = hash < 0 ? '' : schema.$ref.slice(hash + 1);
       const target = pointerTarget(uri === '' ? correctedRoot : projected.get(uri), fragment);
-      if (!isSchema(target) || (typeof target === 'object' && !knownNodes.has(target))) {
+      if (!isSchema(target)) {
         changed = true;
         break;
       }
-      pending.push(target);
+      if (typeof target === 'object' && !knownNodes.has(target)) {
+        // A pointer into retained raw data can still be a native-valid schema.
+        // Don't interpret its literal keys; absence of any $ref proves it
+        // cannot reach a corrected resource. Otherwise remain conservative.
+        if (hasPotentialReference(target)) {
+          changed = true;
+          break;
+        }
+      } else {
+        pending.push(target);
+      }
     }
     for (const [key, value] of Object.entries(schema)) {
       if (maps.has(key) && key !== '$defs') {
