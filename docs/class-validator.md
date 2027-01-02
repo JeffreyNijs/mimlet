@@ -20,6 +20,18 @@ npm install --save-dev @mimlet/core @mimlet/class-validator class-validator@0.15
 The adapter supports class-validator 0.14.1 through 0.15 and class-transformer 0.5; see
 [compatibility](compatibility.md#supported-and-tested-versions). class-transformer's
 `@Type()` needs the `reflect-metadata` polyfill, which a NestJS application already loads.
+If the project does not already depend on it and your unit tests load DTOs without the
+application, install it as a dev dependency:
+
+```sh
+npm install --save-dev reflect-metadata
+```
+
+In that test setup, load the polyfill before importing decorated DTO modules:
+
+```ts
+import 'reflect-metadata';
+```
 
 ## 1. Share the pipe's options
 
