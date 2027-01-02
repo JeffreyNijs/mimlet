@@ -66,7 +66,9 @@ it('generates the same values and identities for a generated API', async () => {
 // configuration and resulting seed-dependent digest intentionally change.
 it('rejects old ambiguous generated API boundary checkpoints in Zod and raw JSON', async () => {
   const negativeBounds = (value: unknown): void => {
-    if (!value || typeof value !== 'object') return;
+    if (!value || typeof value !== 'object') {
+      return;
+    }
     for (const [key, child] of Object.entries(value)) {
       if ((key === 'minimum' || key === 'maximum') && child === 0) {
         (value as Record<string, unknown>)[key] = -0;
