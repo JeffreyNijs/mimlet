@@ -31,7 +31,7 @@ import {
   locateReference,
   normalizeId,
   prepare,
-  producerFingerprint,
+  producerIdentity,
   providerResources,
   SchemaGenerationError,
   SchemaPreparationError,
@@ -525,42 +525,51 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
     const usesDateTime = `${sourceText ?? JSON.stringify(source)}\n${
       referencesText ?? JSON.stringify(references)
     }`.includes('"date-time"');
+    const numericIdentity = producerIdentity(
+      source,
+      references,
+      sampling,
+      context.normalizedReferences,
+      rootHasReferences,
+      provider !== undefined,
+      new Set(Object.keys(keywords)),
+      selected,
+      profile
+    );
+    const legacyConfiguration = fingerprint({
+      profile,
+      selected,
+      maximum,
+      formats: options.formatsIdentity ?? '',
+      // Present only for schemas using the built-in date-time generator, so replays recorded
+      // with the old time-zone-dependent values fail explicitly and others stay valid.
+      ...(!provider && !customFormats['date-time'] && usesDateTime
+        ? { dateTime: 'reference-window-utc-v1' }
+        : {}),
+      // Preserve the established identity for unaffected projections (including absolute
+      // refs). If URI/fragment/resource semantics change, reject the old checkpoint rather
+      // than quietly generating a new sequence; the custom provider still sees raw input.
+      // A root without any schema-position refs cannot use the supplied projections.
+      // For roots with refs, conservatively consider all successfully prepared references.
+      ...(!provider && rootHasReferences && (rootProjectionChanged || context.projectionChanged)
+        ? { references: 'offline-resource-scopes-v1' }
+        : {}),
+      extensions: options.extensionIdentity ?? '',
+      keywords: Object.keys(keywords).sort(),
+      annotations: annotations.slice().sort(),
+      // Only realistic configurations carry the hint version, so other identities are unchanged.
+      ...(realistic ? { realistic: realisticIdentity } : {}),
+    });
     const identity = Object.freeze({
-      fingerprint: producerFingerprint(
-        source,
-        references,
-        sampling,
-        context.normalizedReferences,
-        rootHasReferences,
-        provider !== undefined,
-        new Set(Object.keys(keywords)),
-        selected
-      ),
+      fingerprint: numericIdentity.fingerprint,
       provider: provider?.id ?? defaultProviderIdentity,
-      configuration: fingerprint({
-        profile,
-        selected,
-        maximum,
-        formats: options.formatsIdentity ?? '',
-        // Present only for schemas using the built-in date-time generator, so replays recorded
-        // with the old time-zone-dependent values fail explicitly and others stay valid.
-        ...(!provider && !customFormats['date-time'] && usesDateTime
-          ? { dateTime: 'reference-window-utc-v1' }
-          : {}),
-        // Preserve the established identity for unaffected projections (including absolute
-        // refs). If URI/fragment/resource semantics change, reject the old checkpoint rather
-        // than quietly generating a new sequence; the custom provider still sees raw input.
-        // A root without any schema-position refs cannot use the supplied projections.
-        // For roots with refs, conservatively consider all successfully prepared references.
-        ...(!provider && rootHasReferences && (rootProjectionChanged || context.projectionChanged)
-          ? { references: 'offline-resource-scopes-v1' }
-          : {}),
-        extensions: options.extensionIdentity ?? '',
-        keywords: Object.keys(keywords).sort(),
-        annotations: annotations.slice().sort(),
-        // Only realistic configurations carry the hint version, so other identities are unchanged.
-        ...(realistic ? { realistic: realisticIdentity } : {}),
-      }),
+      configuration:
+        numericIdentity.hints.length === 0
+          ? legacyConfiguration
+          : `json-signed-zero-hints-v1:${fingerprint({
+              legacy: legacyConfiguration,
+              slots: numericIdentity.hints,
+            })}`,
     });
     return Object.freeze({
       sampling,

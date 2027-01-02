@@ -722,12 +722,13 @@ export function fingerprint(value: unknown): string {
 }
 
 const dataKeywords = new Set(['const', 'enum', 'default', 'examples']);
+type SignedZeroSlot = readonly [path: string, sign: 'positive-zero' | 'negative-zero'];
 /**
  * The historical JSON fingerprint collapses numeric +0 and -0. Version only projections
  * whose numeric values can be observed by a generation profile. Both signs need the new
  * identity: an old checkpoint cannot reveal which sign was in its source.
  */
-export function producerFingerprint(
+export function producerIdentity(
   source: JsonSchema,
   references: Readonly<Record<string, JsonSchema>>,
   sampling: JsonSchema,
@@ -735,40 +736,70 @@ export function producerFingerprint(
   usesReferences: boolean,
   observesRawInput: boolean,
   assertionKeywords: ReadonlySet<string>,
-  selected: SchemaDialect
-): string {
+  selected: SchemaDialect,
+  profile: 'minimal' | 'defaults' | 'examples' | 'random' | 'boundary' | 'realistic'
+): { fingerprint: string; hints: readonly SignedZeroSlot[] } {
   const legacy = fingerprint({ schema: source, references });
-  const slots: Array<readonly [path: string, sign: 'positive-zero' | 'negative-zero']> = [];
-  const data = (value: unknown, path: string): void => {
+  const slots: SignedZeroSlot[] = [];
+  const hints: SignedZeroSlot[] = [];
+  const data = (value: unknown, path: string, target = slots): void => {
     if (typeof value === 'number' && value === 0) {
-      slots.push([path, Object.is(value, -0) ? 'negative-zero' : 'positive-zero']);
+      target.push([path, Object.is(value, -0) ? 'negative-zero' : 'positive-zero']);
     } else if (value && typeof value === 'object') {
       for (const [name, child] of Object.entries(value)) {
-        data(child, `${path}/${pointer(name)}`);
+        data(child, `${path}/${pointer(name)}`, target);
       }
     }
   };
   // Walk only actual schema positions. "default" may be an ordinary property/definition
   // name, and a const object may contain arbitrary data keys that look like keywords.
-  const visit = (schema: JsonSchema, path: string): void => {
+  const visit = (schema: JsonSchema, path: string, boundaryRoot: boolean): void => {
     if (typeof schema === 'boolean') {
       return;
     }
     for (const [name, value] of Object.entries(schema)) {
       const childPath = `${path}/${pointer(name)}`;
-      if (dataKeywords.has(name) || name === 'minimum' || name === 'maximum') {
+      if (name === 'const' || name === 'enum') {
         data(value, childPath);
+      } else if (
+        (name === 'default' && profile === 'defaults' && schema.const === undefined) ||
+        (name === 'examples' &&
+          (profile === 'examples' || profile === 'realistic') &&
+          schema.const === undefined &&
+          schema.enum === undefined)
+      ) {
+        // Native JSF prefers const, then enabled defaults, then enum, then examples.
+        data(value, childPath, hints);
+      } else if (
+        profile === 'boundary' &&
+        boundaryRoot &&
+        (name === 'minimum' || name === 'maximum') &&
+        value === 0 &&
+        (schema.type === 'number' || schema.type === 'integer') &&
+        schema.const === undefined &&
+        schema.enum === undefined &&
+        schema.multipleOf === undefined &&
+        (typeof schema.minimum !== 'number' || schema.minimum <= 0) &&
+        (typeof schema.maximum !== 'number' || schema.maximum >= 0) &&
+        (typeof schema.exclusiveMinimum !== 'number' || schema.exclusiveMinimum < 0) &&
+        (typeof schema.exclusiveMaximum !== 'number' || schema.exclusiveMaximum > 0)
+      ) {
+        // boundaryHints can literalize this endpoint; the original validator
+        // rejects endpoints excluded by a stricter inclusive/exclusive bound.
+        data(value, childPath, hints);
       } else if (maps.has(name)) {
         // A definition cannot contribute to a root with no schema-position references.
         if (name !== '$defs' || usesReferences) {
           for (const [key, child] of Object.entries(value as Record<string, JsonSchema>)) {
-            visit(child, `${childPath}/${pointer(key)}`);
+            visit(child, `${childPath}/${pointer(key)}`, boundaryRoot);
           }
         }
       } else if (arrays.has(name)) {
-        (value as JsonSchema[]).forEach((child, index) => visit(child, `${childPath}/${index}`));
+        (value as JsonSchema[]).forEach((child, index) =>
+          visit(child, `${childPath}/${index}`, boundaryRoot)
+        );
       } else if (singles.has(name) || name === 'items') {
-        visit(value as JsonSchema, childPath);
+        visit(value as JsonSchema, childPath, boundaryRoot);
       }
     }
   };
@@ -818,10 +849,12 @@ export function producerFingerprint(
     data(source, '/schema');
     data(references, '/references');
   } else {
-    visit(sampling, '/schema');
+    visit(sampling, '/schema', true);
     if (usesReferences) {
       for (const [uri, schema] of preparedReferences) {
-        visit(schema, `/references/${pointer(uri)}`);
+        // Boundary hints are applied only to the root (including its embedded
+        // definitions), never to independently supplied reference documents.
+        visit(schema, `/references/${pointer(uri)}`, false);
       }
     }
     if (assertionKeywords.size > 0) {
@@ -836,13 +869,16 @@ export function producerFingerprint(
       }
     }
   }
-  if (slots.length === 0) {
-    return legacy;
-  }
   // Match the historical JSON key-order independence. Escaped paths and typed signs are
   // separate data, not in-band substitutes that could collide with a literal string.
-  slots.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `json-signed-zero-v1:${fingerprint({ legacy, slots })}`;
+  const order = ([a]: SignedZeroSlot, [b]: SignedZeroSlot) => (a < b ? -1 : a > b ? 1 : 0);
+  slots.sort(order);
+  hints.sort(order);
+  return {
+    fingerprint:
+      slots.length === 0 ? legacy : `json-signed-zero-v1:${fingerprint({ legacy, slots })}`,
+    hints,
+  };
 }
 
 /** Find where the schema or one of its references uses a `$ref` that resolves to `target`. */

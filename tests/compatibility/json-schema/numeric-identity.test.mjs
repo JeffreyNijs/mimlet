@@ -324,9 +324,14 @@ describe('signed numeric schema producer identity', () => {
         configureGeneratorCache({ maxEntries });
         const schemas = [make(0), make(-0)];
         const adapters = schemas.map(create);
-        assert.notEqual(adapters[0].identity.fingerprint, adapters[1].identity.fingerprint);
+        assert.notDeepEqual(adapters[0].identity, adapters[1].identity);
         const saved = adapters.map((adapter, index) => {
-          assert.match(adapter.identity.fingerprint, /^json-signed-zero-v1:/);
+          if (['default', 'examples', 'boundary'].includes(name)) {
+            assert.equal(adapter.identity.fingerprint, historical[name].identity.fingerprint);
+            assert.match(adapter.identity.configuration, /^json-signed-zero-hints-v1:/);
+          } else {
+            assert.match(adapter.identity.fingerprint, /^json-signed-zero-v1:/);
+          }
           assert.throws(() => restoreSession(checkpoint(historical[name]), adapter.identity), {
             code: 'INVALID_SESSION_REPLAY',
           });
@@ -367,18 +372,20 @@ describe('signed numeric schema producer identity', () => {
       }
     });
   }
-  it('keeps fingerprint/profile separation even for annotation slots', () => {
-    for (const z of [0, -0]) {
-      const schema = cases.default(z)[0];
-      const adapters = ['minimal', 'random', 'boundary', 'defaults', 'examples', 'realistic'].map(
-        (profile) => jsonSchemaAdapter(schema, { profile })
-      );
-      assert.equal(new Set(adapters.map((a) => a.identity.fingerprint)).size, 1);
-      assert.equal(new Set(adapters.map((a) => a.identity.configuration)).size, 6);
-      assert.throws(
-        () => restoreSession(checkpoint(historical.defaultMinimal), adapters[0].identity),
-        { code: 'INVALID_SESSION_REPLAY' }
-      );
+  it('versions only the profile that observes a default annotation', () => {
+    const profiles = ['minimal', 'random', 'boundary', 'defaults', 'examples', 'realistic'];
+    const adapters = [0, -0].map((z) =>
+      profiles.map((profile) => jsonSchemaAdapter(cases.default(z)[0], { profile }))
+    );
+    for (const [index, profile] of profiles.entries()) {
+      const [a, b] = adapters.map((list) => list[index]);
+      assert.equal(a.identity.fingerprint, historical.default.identity.fingerprint);
+      assert.equal(b.identity.fingerprint, historical.default.identity.fingerprint);
+      if (profile === 'defaults') {
+        assert.notEqual(a.identity.configuration, b.identity.configuration);
+      } else {
+        assert.deepEqual(a.identity, b.identity);
+      }
     }
   });
   it('escapes schema/data paths, ignores insertion order in the fingerprint, and uses an unambiguous domain', () => {
@@ -750,4 +757,298 @@ describe('custom assertion signed constraints', () => {
       }
     }
   });
+});
+
+// Additional actual official beta.9 snapshots captured with seed 42, after two draws.
+const profileHistorical = {
+  defaultMinimal: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:5ddae2190ac7ef05',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:39abfb6d9d5533d3',
+    },
+    operations: 2,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:5ddae2190ac7ef05","s32:json-fnv1a64-v1:39abfb6d9d5533d3"]',
+        2,
+      ],
+    ],
+    next: [
+      {
+        value: 542.2005103901029,
+      },
+      {
+        value: 109.8589850589633,
+      },
+      {
+        value: -625.044365413487,
+      },
+      {
+        value: -66.24307157471776,
+      },
+      {
+        value: 213.82376179099083,
+      },
+    ],
+  },
+  exampleRandom: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:004ec87bf50fd5c2',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:84fc212b3101f593',
+    },
+    operations: 2,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:004ec87bf50fd5c2","s32:json-fnv1a64-v1:84fc212b3101f593"]',
+        2,
+      ],
+    ],
+    next: [
+      -946.9372518360615, 525.4344665445387, 982.7118068933487, -458.1746975891292,
+      648.1687077321112,
+    ],
+  },
+  exampleRealistic: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:004ec87bf50fd5c2',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:1bb050fbc57426fe',
+    },
+    operations: 2,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:004ec87bf50fd5c2","s32:json-fnv1a64-v1:1bb050fbc57426fe"]',
+        2,
+      ],
+    ],
+    next: [0, 0, 0, 0, 0],
+  },
+  boundRandom: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:f9f79dc161a8116f',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:84fc212b3101f593',
+    },
+    operations: 2,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:f9f79dc161a8116f","s32:json-fnv1a64-v1:84fc212b3101f593"]',
+        2,
+      ],
+    ],
+    next: [65, 74, 104, 4, 101],
+  },
+  boundExternal: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:61789bd6f6c05317',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:42fbbdcfbb8c8c84',
+    },
+    operations: 4,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:61789bd6f6c05317","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s0:"]',
+        2,
+      ],
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:61789bd6f6c05317","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84"]',
+        2,
+      ],
+    ],
+    next: [0, 0, 0, 0, 0],
+  },
+  boundExcluded: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:2d7d43595e0eaaa0',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:42fbbdcfbb8c8c84',
+    },
+    operations: 5,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:2d7d43595e0eaaa0","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s0:"]',
+        2,
+      ],
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:2d7d43595e0eaaa0","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84"]',
+        3,
+      ],
+    ],
+    next: [1, 1, 1, 1, 0.21118493610993044],
+  },
+  boundMultiple: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:cdb3292702bc44dd',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:42fbbdcfbb8c8c84',
+    },
+    operations: 4,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:cdb3292702bc44dd","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s0:"]',
+        2,
+      ],
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:cdb3292702bc44dd","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84"]',
+        2,
+      ],
+    ],
+    next: [2, 4, 6, 4, 8],
+  },
+  boundTypeUnion: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:f8bd45db5c777f99',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:42fbbdcfbb8c8c84',
+    },
+    operations: 4,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:f8bd45db5c777f99","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s0:"]',
+        2,
+      ],
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:f8bd45db5c777f99","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84"]',
+        2,
+      ],
+    ],
+    next: [4.2792317806743085, null, 6.1522477911785245, 7.872763290069997, 6.171407417859882],
+  },
+  defaultWithConst: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:ce2f0631a7b3d806',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:a6f088a764dd2b70',
+    },
+    operations: 2,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:ce2f0631a7b3d806","s32:json-fnv1a64-v1:a6f088a764dd2b70"]',
+        2,
+      ],
+    ],
+    next: [1, 1, 1, 1, 1],
+  },
+  examplesWithEnum: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:08b65b301710fab2',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:d4201d941da6ddc3',
+    },
+    operations: 2,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:08b65b301710fab2","s32:json-fnv1a64-v1:d4201d941da6ddc3"]',
+        2,
+      ],
+    ],
+    next: [1, 2, 2, 2, 2],
+  },
+  boundLocal: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:d7cb5b6d89f4c715',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:42fbbdcfbb8c8c84',
+    },
+    operations: 6,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:d7cb5b6d89f4c715","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s0:"]',
+        2,
+      ],
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:d7cb5b6d89f4c715","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s8:/$defs/n"]',
+        2,
+      ],
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:d7cb5b6d89f4c715","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84"]',
+        2,
+      ],
+    ],
+    next: [0, 0, 0, 0, 0],
+  },
+};
+
+describe('profile-active signed hint identity', () => {
+  const cases = {
+    defaultMinimal: (z) => [
+      {
+        type: 'object',
+        properties: { value: { type: 'number', default: z } },
+        required: ['value'],
+      },
+      { profile: 'minimal' },
+    ],
+    exampleRandom: (z) => [{ type: 'number', examples: [z] }, { profile: 'random' }],
+    exampleRealistic: (z) => [{ type: 'number', examples: [z] }, { profile: 'realistic' }],
+    boundRandom: (z) => [{ type: 'integer', minimum: z, maximum: 120 }, { profile: 'random' }],
+    boundExternal: (z) => [
+      { $ref: base + 'bound.json' },
+      {
+        profile: 'boundary',
+        references: { [base + 'bound.json']: { type: 'integer', minimum: z, maximum: z } },
+      },
+    ],
+    boundExcluded: (z) => [
+      { type: 'number', minimum: z, exclusiveMinimum: 0, maximum: 1 },
+      { profile: 'boundary' },
+    ],
+    boundMultiple: (z) => [
+      { type: 'number', minimum: z, maximum: 10, multipleOf: 2 },
+      { profile: 'boundary' },
+    ],
+    boundTypeUnion: (z) => [
+      { type: ['number', 'null'], minimum: z, maximum: 10 },
+      { profile: 'boundary' },
+    ],
+    defaultWithConst: (z) => [{ type: 'number', const: 1, default: z }, { profile: 'defaults' }],
+    examplesWithEnum: (z) => [
+      { type: 'number', enum: [1, 2], examples: [z] },
+      { profile: 'examples' },
+    ],
+    boundLocal: (z) => [
+      { $defs: { n: { type: 'number', minimum: z, maximum: z } }, $ref: '#/$defs/n' },
+      { profile: 'boundary' },
+    ],
+  };
+  afterEach(() => {
+    clearGeneratorCache();
+    configureGeneratorCache({ maxEntries: 256 });
+  });
+  for (const [name, make] of Object.entries(cases)) {
+    const affected = ['exampleRealistic', 'boundLocal'].includes(name);
+    it(`${name}: ${affected ? 'rejects ambiguous historical hint' : 'retains historical identity and exact continuation'}`, () => {
+      for (const maxEntries of [0, 256]) {
+        configureGeneratorCache({ maxEntries });
+        for (const order of [
+          [0, -0],
+          [-0, 0],
+        ]) {
+          clearGeneratorCache();
+          const adapters = order.map((z) => jsonSchemaAdapter(...make(z)));
+          const record = profileHistorical[name];
+          for (const [index, a] of adapters.entries()) {
+            assert.equal(a.identity.fingerprint, record.identity.fingerprint);
+            if (affected) {
+              assert.notEqual(a.identity.configuration, adapters[1 - index].identity.configuration);
+              assert.match(a.identity.configuration, /^json-signed-zero-hints-v1:/);
+              assert.throws(() => restoreSession(checkpoint(record), a.identity), {
+                code: 'INVALID_SESSION_REPLAY',
+              });
+              assertReplay(a, a.check, (v) => assert.equal(Object.is(v, order[index]), true));
+            } else {
+              assert.deepEqual(a.identity, record.identity);
+              const restored = restoreSession(checkpoint(record), a.identity);
+              assert.deepEqual(
+                Array.from({ length: 5 }, () => a.create(restored)),
+                record.next
+              );
+            }
+          }
+        }
+      }
+    });
+  }
 });

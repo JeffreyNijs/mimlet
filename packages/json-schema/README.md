@@ -234,19 +234,29 @@ projection. Roots containing references conservatively version when the root or 
 supplied reference projection may change, including entries not reached in a particular draw.
 Ordinary unchanged absolute and root-local reference graphs remain compatible.
 
-A numeric `+0` and `-0` in a `const`, `enum`, `default`, `examples`, `minimum`, or
-`maximum` schema slot may generate distinct JavaScript values. Such schemas use a
-new identity domain for both signs, across profiles, because the old fingerprint
-could not distinguish them. Old ambiguous checkpoints fail explicitly. Ordinary
-structural counts (such as `minItems: 0`) and exclusive bounds retain the old
-identity. Registered custom assertion keywords also include numeric zero in their
-raw constraints, because the validator callback may distinguish the signs;
-non-asserting annotations do not. For built-in generation and validation, any
-schema-position reference in the root conservatively includes all prepared supplied
-references/definitions, including unused entries. A root without schema-position
-references does not version an unused reference dictionary or definition. An
-explicit custom provider can inspect every raw schema and reference value, so any
-numeric zero in that input is included in the signed-number identity boundary.
+A numeric `+0` and `-0` in a sampled `const` or `enum` can produce distinct
+JavaScript values. Their fingerprints now distinguish the signs across profiles.
+Signed `default` hints use a versioned configuration only for the defaults
+profile; signed `examples` for the examples/realistic profiles. Defaults
+overridden by a const, or examples overridden by a const/enum, do not version
+an identity. Eligible inclusive numeric endpoints that the boundary profile can
+literalize are versioned in that profile's configuration, including root-local
+definitions but not bounds in independently supplied documents (those are not
+boundary-hinted). Ordinary counts, exclusive or otherwise unavailable endpoints,
+and unaffected profiles retain the historical fingerprint, configuration and
+seed sequence.
+
+Old ambiguous checkpoints fail explicitly for either sign. This includes
+boundary histories from adapters that delegate to JSON Schema (for example
+Zod): their old identities could also refer to raw JSON input with a differently
+signed endpoint. Registered custom assertion keywords include signed numeric
+zero in raw constraints, because the validator callback may distinguish the
+signs; non-asserting annotations do not. For built-in generation and validation,
+any schema-position reference in the root conservatively includes all prepared
+supplied references/definitions, including unused entries. A root without
+schema-position references does not version an unused dictionary or definition.
+An explicit custom provider can inspect every raw schema and reference value,
+so any numeric zero in that input is included in the fingerprint boundary.
 
 The dictionary can hold more schemas than the root uses, such as a whole OpenAPI
 component set: only the references the schema reaches, directly or through other
