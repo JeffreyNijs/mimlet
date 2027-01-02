@@ -1247,6 +1247,416 @@ const native = (schema, references) => {
   for (const [uri, document] of Object.entries(references)) ajv.addSchema(document, uri);
   return ajv.compile(schema);
 };
+// Actual exact pre-#185 v2 and merged #185 v3 checkpoints; the two
+// independent replay boundaries must compose, not replace one another.
+const numericHistory = {
+  'legacy signed const': {
+    v2: [
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:cc752cf970674d56',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:36ad6c35775921ee',
+        },
+        operations: 20,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:cc752cf970674d56","s32:json-fnv1a64-v1:36ad6c35775921ee"]',
+            20,
+          ],
+        ],
+        failure: 'SCHEMA_GENERATION_FAILED',
+      },
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:cc752cf970674d56',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:36ad6c35775921ee',
+        },
+        operations: 20,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:cc752cf970674d56","s32:json-fnv1a64-v1:36ad6c35775921ee"]',
+            20,
+          ],
+        ],
+        failure: 'SCHEMA_GENERATION_FAILED',
+      },
+    ],
+    v3: [
+      {
+        identity: {
+          fingerprint: 'json-signed-zero-v1:json-fnv1a64-v1:ce86cbfc4e161e18',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:36ad6c35775921ee',
+        },
+        operations: 20,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s52:json-signed-zero-v1:json-fnv1a64-v1:ce86cbfc4e161e18","s32:json-fnv1a64-v1:36ad6c35775921ee"]',
+            20,
+          ],
+        ],
+        failure: 'SCHEMA_GENERATION_FAILED',
+      },
+      {
+        identity: {
+          fingerprint: 'json-signed-zero-v1:json-fnv1a64-v1:16279112c16edb58',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:36ad6c35775921ee',
+        },
+        operations: 20,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s52:json-signed-zero-v1:json-fnv1a64-v1:16279112c16edb58","s32:json-fnv1a64-v1:36ad6c35775921ee"]',
+            20,
+          ],
+        ],
+        failure: 'SCHEMA_GENERATION_FAILED',
+      },
+    ],
+  },
+  'legacy active boundary': {
+    v2: [
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:62f22acccb14cede',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:5f27ff3835c8746f',
+        },
+        operations: 23,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s32:json-fnv1a64-v1:5f27ff3835c8746f","s8:boundary","s0:"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s32:json-fnv1a64-v1:5f27ff3835c8746f","s8:boundary","s10:/$defs/box"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s32:json-fnv1a64-v1:5f27ff3835c8746f","s8:boundary","s24:/$defs/box/prefixItems/0"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s32:json-fnv1a64-v1:5f27ff3835c8746f"]',
+            20,
+          ],
+        ],
+        failure: 'SCHEMA_GENERATION_FAILED',
+      },
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:62f22acccb14cede',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:5f27ff3835c8746f',
+        },
+        operations: 23,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s32:json-fnv1a64-v1:5f27ff3835c8746f","s8:boundary","s0:"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s32:json-fnv1a64-v1:5f27ff3835c8746f","s8:boundary","s10:/$defs/box"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s32:json-fnv1a64-v1:5f27ff3835c8746f","s8:boundary","s24:/$defs/box/prefixItems/0"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s32:json-fnv1a64-v1:5f27ff3835c8746f"]',
+            20,
+          ],
+        ],
+        failure: 'SCHEMA_GENERATION_FAILED',
+      },
+    ],
+    v3: [
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:62f22acccb14cede',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-signed-zero-hints-v1:json-fnv1a64-v1:398c3aa96ac57113',
+        },
+        operations: 23,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:398c3aa96ac57113","s8:boundary","s0:"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:398c3aa96ac57113","s8:boundary","s10:/$defs/box"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:398c3aa96ac57113","s8:boundary","s24:/$defs/box/prefixItems/0"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:398c3aa96ac57113"]',
+            20,
+          ],
+        ],
+        failure: 'SCHEMA_GENERATION_FAILED',
+      },
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:62f22acccb14cede',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-signed-zero-hints-v1:json-fnv1a64-v1:3752911921d5e3e3',
+        },
+        operations: 23,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:3752911921d5e3e3","s8:boundary","s0:"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:3752911921d5e3e3","s8:boundary","s10:/$defs/box"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:3752911921d5e3e3","s8:boundary","s24:/$defs/box/prefixItems/0"]',
+            1,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:62f22acccb14cede","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:3752911921d5e3e3"]',
+            20,
+          ],
+        ],
+        failure: 'SCHEMA_GENERATION_FAILED',
+      },
+    ],
+  },
+  'direct const control': {
+    v2: [
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:14bfdf203643e0ac',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:39abfb6d9d5533d3',
+        },
+        operations: 2,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:14bfdf203643e0ac","s32:json-fnv1a64-v1:39abfb6d9d5533d3"]',
+            2,
+          ],
+        ],
+        next: [0, 0, 0, 0, 0],
+        nextSigns: [false, false, false, false, false],
+      },
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:14bfdf203643e0ac',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:39abfb6d9d5533d3',
+        },
+        operations: 2,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:14bfdf203643e0ac","s32:json-fnv1a64-v1:39abfb6d9d5533d3"]',
+            2,
+          ],
+        ],
+        next: [0, 0, 0, 0, 0],
+        nextSigns: [true, true, true, true, true],
+      },
+    ],
+    v3: [
+      {
+        identity: {
+          fingerprint: 'json-signed-zero-v1:json-fnv1a64-v1:c3aa3dcf8ebc1722',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:39abfb6d9d5533d3',
+        },
+        operations: 2,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s52:json-signed-zero-v1:json-fnv1a64-v1:c3aa3dcf8ebc1722","s32:json-fnv1a64-v1:39abfb6d9d5533d3"]',
+            2,
+          ],
+        ],
+        next: [0, 0, 0, 0, 0],
+        nextSigns: [false, false, false, false, false],
+      },
+      {
+        identity: {
+          fingerprint: 'json-signed-zero-v1:json-fnv1a64-v1:ea36e324bd15606a',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:39abfb6d9d5533d3',
+        },
+        operations: 2,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s52:json-signed-zero-v1:json-fnv1a64-v1:ea36e324bd15606a","s32:json-fnv1a64-v1:39abfb6d9d5533d3"]',
+            2,
+          ],
+        ],
+        next: [0, 0, 0, 0, 0],
+        nextSigns: [true, true, true, true, true],
+      },
+    ],
+  },
+  'direct active boundary control': {
+    v2: [
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:c9b15770a39b802d',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:42fbbdcfbb8c8c84',
+        },
+        operations: 4,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:c9b15770a39b802d","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s0:"]',
+            2,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:c9b15770a39b802d","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84"]',
+            2,
+          ],
+        ],
+        next: [0, 0, 0, 0, 0],
+        nextSigns: [false, false, false, false, false],
+      },
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:c9b15770a39b802d',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:42fbbdcfbb8c8c84',
+        },
+        operations: 4,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:c9b15770a39b802d","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s0:"]',
+            2,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:c9b15770a39b802d","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84"]',
+            2,
+          ],
+        ],
+        next: [0, 0, 0, 0, 0],
+        nextSigns: [true, true, true, true, true],
+      },
+    ],
+    v3: [
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:c9b15770a39b802d',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-signed-zero-hints-v1:json-fnv1a64-v1:cc775d709b99cf25',
+        },
+        operations: 4,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:c9b15770a39b802d","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:cc775d709b99cf25","s8:boundary","s0:"]',
+            2,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:c9b15770a39b802d","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:cc775d709b99cf25"]',
+            2,
+          ],
+        ],
+        next: [0, 0, 0, 0, 0],
+        nextSigns: [false, false, false, false, false],
+      },
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:c9b15770a39b802d',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-signed-zero-hints-v1:json-fnv1a64-v1:9dbcb7a2e845d1e1',
+        },
+        operations: 4,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:c9b15770a39b802d","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:9dbcb7a2e845d1e1","s8:boundary","s0:"]',
+            2,
+          ],
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:c9b15770a39b802d","s58:json-signed-zero-hints-v1:json-fnv1a64-v1:9dbcb7a2e845d1e1"]',
+            2,
+          ],
+        ],
+        next: [0, 0, 0, 0, 0],
+        nextSigns: [true, true, true, true, true],
+      },
+    ],
+  },
+  'direct inactive boundary control': {
+    v2: [
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:674002097c97695f',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:39abfb6d9d5533d3',
+        },
+        operations: 2,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:674002097c97695f","s32:json-fnv1a64-v1:39abfb6d9d5533d3"]',
+            2,
+          ],
+        ],
+        next: [8, 10, 5, 10, 2],
+        nextSigns: [false, false, false, false, false],
+      },
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:674002097c97695f',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:39abfb6d9d5533d3',
+        },
+        operations: 2,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:674002097c97695f","s32:json-fnv1a64-v1:39abfb6d9d5533d3"]',
+            2,
+          ],
+        ],
+        next: [8, 10, 5, 10, 2],
+        nextSigns: [false, false, false, false, false],
+      },
+    ],
+    v3: [
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:674002097c97695f',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:39abfb6d9d5533d3',
+        },
+        operations: 2,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:674002097c97695f","s32:json-fnv1a64-v1:39abfb6d9d5533d3"]',
+            2,
+          ],
+        ],
+        next: [8, 10, 5, 10, 2],
+        nextSigns: [false, false, false, false, false],
+      },
+      {
+        identity: {
+          fingerprint: 'json-fnv1a64-v1:674002097c97695f',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: 'json-fnv1a64-v1:39abfb6d9d5533d3',
+        },
+        operations: 2,
+        streams: [
+          [
+            '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:674002097c97695f","s32:json-fnv1a64-v1:39abfb6d9d5533d3"]',
+            2,
+          ],
+        ],
+        next: [8, 10, 5, 10, 2],
+        nextSigns: [false, false, false, false, false],
+      },
+    ],
+  },
+};
 describe('legacy layout reference projection', () => {
   afterEach(() => {
     clearGeneratorCache();
@@ -1310,6 +1720,114 @@ describe('legacy layout reference projection', () => {
       }
     });
   }
+  it('composes the legacy pointer and signed default-provider replay boundaries', () => {
+    const tuple = (child) => ({
+      $schema: d7,
+      definitions: { box: { type: 'array', items: [child] } },
+      $ref: '#/definitions/box/items/0',
+    });
+    const cases = [
+      ['legacy signed const', (z) => [tuple({ const: z }), {}], true, true],
+      [
+        'legacy active boundary',
+        (z) => [tuple({ type: 'number', minimum: z, maximum: z }), { profile: 'boundary' }],
+        true,
+        true,
+      ],
+      ['direct const control', (z) => [{ type: 'number', const: z }, {}], false, true],
+      [
+        'direct active boundary control',
+        (z) => [{ type: 'number', minimum: z, maximum: z }, { profile: 'boundary' }],
+        false,
+        true,
+      ],
+      [
+        'direct inactive boundary control',
+        (z) => [{ type: 'integer', minimum: z, maximum: 10 }, { profile: 'minimal' }],
+        false,
+        false,
+      ],
+    ];
+    for (const [name, make, legacy, signed] of cases) {
+      const prior = numericHistory[name];
+      for (const maxEntries of [0, 256]) {
+        configureGeneratorCache({ maxEntries });
+        for (const order of [
+          [0, -0],
+          [-0, 0],
+        ]) {
+          clearGeneratorCache();
+          const adapters = order.map((z) => jsonSchemaAdapter(...make(z)));
+          if (signed) assert.notDeepEqual(adapters[0].identity, adapters[1].identity);
+          else assert.deepEqual(adapters[0].identity, adapters[1].identity);
+          for (const [index, adapter] of adapters.entries()) {
+            const z = order[index],
+              historicIndex = Object.is(z, -0) ? 1 : 0;
+            const session = adapter.session(42);
+            const first = adapter.create(session);
+            if (signed) assert.equal(Object.is(first, z), true);
+            const saved = session.snapshot();
+            const next = Array.from({ length: 5 }, () => adapter.create(session));
+            if (signed)
+              assert.equal(
+                next.every((v) => Object.is(v, z)),
+                true
+              );
+            assert.equal(next.every(adapter.check), true);
+            const restored = restoreSession(saved, adapter.identity);
+            assert.deepEqual(
+              Array.from({ length: 5 }, () => adapter.create(restored)),
+              next
+            );
+            if (legacy) {
+              // Prior v2/v3 layout generation failed. Both versions' actual
+              // histories must refuse the newly corrected producer.
+              assert.equal(prior.v2[historicIndex].failure, 'SCHEMA_GENERATION_FAILED');
+              assert.equal(prior.v3[historicIndex].failure, 'SCHEMA_GENERATION_FAILED');
+              for (const record of [...prior.v2, ...prior.v3]) {
+                assert.throws(() => restoreSession(checkpoint(record), adapter.identity), {
+                  code: 'INVALID_SESSION_REPLAY',
+                });
+              }
+              assert.equal(
+                adapter.identity.fingerprint,
+                prior.v3[historicIndex].identity.fingerprint
+              );
+              assert.notEqual(
+                adapter.identity.configuration,
+                prior.v3[historicIndex].identity.configuration
+              );
+            } else {
+              assert.deepEqual(adapter.identity, prior.v3[historicIndex].identity);
+              const old = prior.v3[historicIndex];
+              const continuation = old.next.map((v, i) => (old.nextSigns[i] ? -0 : v));
+              const historicalSession = restoreSession(checkpoint(old), adapter.identity);
+              assert.deepEqual(
+                Array.from({ length: 5 }, () => adapter.create(historicalSession)),
+                continuation
+              );
+              if (signed) {
+                for (const record of prior.v2)
+                  assert.throws(() => restoreSession(checkpoint(record), adapter.identity), {
+                    code: 'INVALID_SESSION_REPLAY',
+                  });
+              } else {
+                assert.deepEqual(adapter.identity, prior.v2[historicIndex].identity);
+                const historicalV2 = restoreSession(
+                  checkpoint(prior.v2[historicIndex]),
+                  adapter.identity
+                );
+                assert.deepEqual(
+                  Array.from({ length: 5 }, () => adapter.create(historicalV2)),
+                  prior.v2[historicIndex].next
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+  });
   it('does not turn competing retrieval and declared IDs into insertion-order-dependent generation', () => {
     for (const maxEntries of [0, 256]) {
       configureGeneratorCache({ maxEntries });
