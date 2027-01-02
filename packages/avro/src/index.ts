@@ -47,6 +47,8 @@ export function avroAdapter(schema: AvroSchema, supplied: AvroFixtureOptions = {
   }
   const identity = Object.freeze({
     fingerprint: avroFingerprint(source, type),
+    // For the exact 5.7.10 native patch, retain the tested 5.7.9 generation baseline.
+    // Native metadata below reports the actual SDK; revisit replay identity on future updates.
     provider: 'avsc@5.7.9/bigint-wrapped-v1',
     configuration: JSON.stringify({
       profile,
@@ -110,7 +112,7 @@ export function avroAdapter(schema: AvroSchema, supplied: AvroFixtureOptions = {
       >,
     metadata: Object.freeze({
       vendor: 'avsc',
-      version: '5.7.9',
+      version: '5.7.10',
       name: type.name,
       type: type.typeName,
       unionRepresentation: 'wrapped',

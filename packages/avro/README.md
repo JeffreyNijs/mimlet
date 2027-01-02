@@ -1,7 +1,7 @@
 # Native Avro fixtures
 
 `avroAdapter(schema, options)` prepares a bounded in-memory Avro schema using
-`avsc@5.7.9`. `fromAvro` provides the shared immutable builder. Nothing is loaded
+`avsc@5.7.10`. `fromAvro` provides the shared immutable builder. Nothing is loaded
 from schema names, file paths, or URLs. Runtime-loaded schemas return `unknown`,
 not an invented TypeScript application type.
 
@@ -32,6 +32,16 @@ rejects older checkpoints for either sign of an affected schema, for every
 generation profile. Unaffected historical fingerprints are unchanged, including
 `long` defaults (both signs become the same `bigint` zero), bytes, and nulls.
 This is a narrow correction to producer identity, not a checkpoint format change.
+
+This update pins native avsc 5.7.10, reported by `metadata.version`. The session
+provider identity intentionally retains the earlier generation baseline,
+`avsc@5.7.9/bigint-wrapped-v1`: the native patch changes binary internals, but
+Mimlet's BigInt-backed representation and tested historical fixture generation
+remain compatible. An original beta.9 checkpoint is retained and restored with
+the updated adapter, including its recorded continuation bytes. This is a
+compatibility decision for this exact patch, not a general promise that future
+SDK updates share the same generation identity. Review and test saved sessions
+again before updating the native provider.
 
 ## Representations and validation
 

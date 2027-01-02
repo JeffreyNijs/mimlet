@@ -203,8 +203,8 @@ importers:
         specifier: 0.1.0-beta.9
         version: link:../core
       avsc:
-        specifier: 5.7.9
-        version: 5.7.9
+        specifier: 5.7.10
+        version: 5.7.10
 
   packages/class-validator:
     dependencies:
@@ -1678,8 +1678,8 @@ packages:
   ast-v8-to-istanbul@1.0.5:
     resolution: {integrity: sha512-UPAgKJFSEGMWSDr3LX4tqnAb4f7KGT8O40Tyx8wbYmmZ/yn58lNCm8h3svs3eXgiGd5AXxz8NDOvXWvicq+rJA==}
 
-  avsc@5.7.9:
-    resolution: {integrity: sha512-yOA4wFeI7ET3v32Di/sUybQ+ttP20JHSW3mxLuNGeO0uD6PPcvLrIQXSvy/rhJOWU5JrYh7U4OHplWMmtAtjMg==}
+  avsc@5.7.10:
+    resolution: {integrity: sha512-lYAGVXQZLFf4V0L8/Smzd950GYLbNjC9yHA7UhD20hCiFzjyfUFvgABeP2kEOL0rVIVv2JD3Wywkb+HLcxBzbg==}
     engines: {node: '>=0.11'}
 
   axe-core@4.14.1:
@@ -4364,7 +4364,7 @@ snapshots:
       estree-walker: 3.0.3
       js-tokens: 10.0.0
 
-  avsc@5.7.9: {}
+  avsc@5.7.10: {}
 
   axe-core@4.14.1: {}
 
