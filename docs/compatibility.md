@@ -232,6 +232,15 @@ declaration checking even when runtime use works.
 The table describes current source, not a released fix. Keep the 1.3.34 pin until
 a fixed adapter is published.
 
+The published `@mimlet/arktype@0.1.0-beta.9` can accept lossy native input
+projections with ArkType 2.2.9 and newer. Unsupported native values or predicates
+may produce automatically generated inputs that ArkType rejects. For the
+published artifact, pin automatic generation to the tested 2.2.5–2.2.7 range
+(for example `arktype@2.2.7`), or use `fromArkTypeFactory()` for affected schemas.
+Current source rejects lossy projections and was verified with 2.2.5, 2.2.7,
+2.2.9 and 2.2.10; this is not a released fix or an expansion of the recorded
+tested range.
+
 The published `@mimlet/zod@0.1.0-beta.9` requires Zod 4.6.6 or later in the 4.x line
 after the [Zod security advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 Published betas 0.1.0-beta.4 through 0.1.0-beta.8 had a 4.3.0 minimum

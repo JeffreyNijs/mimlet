@@ -27,6 +27,15 @@ export function arkTypeAdapter<S extends ArkTypeSchema>(source: S, options: ArkT
     if (!generated) {
       const input = source['~standard'].jsonSchema.input({
         target: configured.dialect ?? 'draft-2020-12',
+        // Native defaults (and scope-specific fallbacks) may discard constraints.
+        // Automatic generation must refuse a lossy input projection.
+        libraryOptions: {
+          fallback: () => {
+            throw new TypeError(
+              'ArkType cannot project this input constraint to JSON Schema; supply fromArkTypeFactory() for this schema'
+            );
+          },
+        },
       });
       // ArkType advertises this input projection; JSON preparation still checks
       // the converted data, references and supported generation constraints.

@@ -52,7 +52,13 @@ test('checks input without running morphs and decodes through the original Type 
 
 test('supports typed factory arguments, async input production and native Date/bigint values', async () => {
   const schema = type({ created: 'Date', id: 'bigint' });
-  assert.throws(() => fromArkType(schema));
+  for (const dialect of ['draft-07', 'draft-2020-12']) {
+    assert.throws(() => fromArkType(schema, { dialect }), /fromArkTypeFactory/);
+    const adapter = arkTypeAdapter(schema, { dialect });
+    assert(adapter.checkInput({ created: new Date(42), id: 2n }));
+    assert.throws(() => adapter.create(), /fromArkTypeFactory/);
+    assert.throws(() => adapter.create(), /fromArkTypeFactory/);
+  }
   const factory = (time, id = 1n) => ({ created: new Date(time), id });
   const builder = fromArkTypeFactory(schema, factory);
   assert.equal(builder.buildValidated(42, 2n).created.getTime(), 42);
@@ -134,7 +140,8 @@ test('bounds generation and retains opaque native predicates through factories',
   );
   assert.equal(attempts, 2);
   const refined = type('string').narrow((value) => value === 'domain-specific');
-  assert.throws(() => fromArkType(refined));
+  assert.throws(() => fromArkType(refined), /fromArkTypeFactory/);
+  assert.throws(() => arkTypeAdapter(refined).create(), /fromArkTypeFactory/);
   assert.equal(
     fromArkTypeFactory(refined, () => 'domain-specific').buildValidated(),
     'domain-specific'
@@ -143,6 +150,37 @@ test('bounds generation and retains opaque native predicates through factories',
     () => fromArkTypeFactory(refined, () => 'other').buildValidated(),
     BuilderValidationError
   );
+});
+
+test('does not use a caller scope fallback to approximate native input constraints', () => {
+  let calls = 0;
+  const schemas = scope(
+    { Record: { date: 'Date' } },
+    {
+      toJsonSchema: {
+        fallback: () => {
+          calls++;
+          return {};
+        },
+      },
+    }
+  ).export();
+  // Native conversion independently supports this explicit lossy fallback.
+  assert.doesNotThrow(() =>
+    schemas.Record['~standard'].jsonSchema.input({ target: 'draft-2020-12' })
+  );
+  assert(calls > 0);
+  calls = 0;
+  const adapter = arkTypeAdapter(schemas.Record);
+  assert.throws(() => adapter.create(), /fromArkTypeFactory/);
+  assert.equal(calls, 0);
+  assert.equal(
+    fromArkTypeFactory(schemas.Record, () => ({ date: new Date(42) }))
+      .buildValidated()
+      .date.getTime(),
+    42
+  );
+  assert.equal(calls, 0);
 });
 
 test('applies core clone/list configuration once and satisfies public adapter conformance', async () => {
