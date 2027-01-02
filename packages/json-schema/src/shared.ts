@@ -7,18 +7,18 @@
  * by the exact JSON text of the schema and its references plus the generation options, so equal
  * content reuses one preparation and anything that differs prepares its own.
  *
- * The store lives on `globalThis` under `Symbol.for('mimlet.generators.v2')`, so it survives a
+ * The store lives on `globalThis` under `Symbol.for('mimlet.generators.v3')`, so it survives a
  * module being evaluated again in the same JavaScript realm, and it is keyed by this package's
  * version, so two package versions never share entries. When cached preparation/context shapes
- * change, bump the registry symbol as well so a rebuilt same-version package cannot reuse
- * incompatible entries left by an earlier artifact. A separate worker, child
+ * or identity semantics change, bump the registry symbol as well so a rebuilt same-version
+ * package cannot reuse incompatible entries left by an earlier artifact. A separate worker, child
  * process, browser frame or `vm` context has its own `globalThis` and its own store. Only
  * preparations without callbacks (custom keywords or formats) are shared.
  */
 import { packageVersion } from './version.js';
 
-/** Bump when any stored preparation/context shape changes; keyed by package version as well. */
-const registryKey = Symbol.for('mimlet.generators.v2');
+/** Bump when any stored preparation/context shape or identity semantics change. */
+const registryKey = Symbol.for('mimlet.generators.v3');
 const storeName = `@mimlet/json-schema@${packageVersion}`;
 /** Prepared generators kept per process when nothing is configured. */
 export const defaultGeneratorCacheEntries = 256;

@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { expect, expectTypeOf, it } from 'vitest';
 import type * as z from 'zod/v4/core';
+import { z as nativeZod } from 'zod';
+import { jsonSchemaAdapter } from '../../packages/json-schema/src/index.js';
+import { oldBoundaries, oldRawInteger } from './fixtures/zod-boundary-signed-zero-history.js';
 import * as api from './fixtures/zod-crm.gen.js';
 import oldAddressSession from './fixtures/zod-4.4.3-address-session.js';
 import { restoreSession, SessionReplayError } from '../../packages/core/src/index.js';
@@ -55,6 +58,72 @@ it('generates the same values and identities for a generated API', async () => {
     }
   }
   expect(values).toMatchSnapshot();
+});
+
+// Boundaries were the only affected generated API cases. They shared identities
+// with direct JSON projections that used an observable -0 endpoint. The old
+// golden digests remain in the archived fixture; only the affected boundary
+// configuration and resulting seed-dependent digest intentionally change.
+it('rejects old ambiguous generated API boundary checkpoints in Zod and raw JSON', async () => {
+  const negativeBounds = (value: unknown): void => {
+    if (!value || typeof value !== 'object') {
+      return;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      if ((key === 'minimum' || key === 'maximum') && child === 0) {
+        (value as Record<string, unknown>)[key] = -0;
+      } else {
+        negativeBounds(child);
+      }
+    }
+  };
+  for (const name of Object.keys(oldBoundaries) as (keyof typeof oldBoundaries)[]) {
+    const record = oldBoundaries[name];
+    const native = api[name];
+    const options = { profile: 'boundary' } as const;
+    const wrapped = zodAdapter(native, options).generation();
+    // Zod attaches a non-enumerable standard descriptor. A spread yields the
+    // raw data that direct JSON consumers historically could supply, by design.
+    const raw = { ...nativeZod.toJSONSchema(native, { io: 'input', target: 'draft-2020-12' }) };
+    negativeBounds(raw);
+    const direct = jsonSchemaAdapter(raw, options);
+    expect(wrapped.identity.fingerprint).toBe(record.identity.fingerprint);
+    expect(direct.identity.fingerprint).toBe(record.identity.fingerprint);
+    expect(wrapped.identity.provider).toBe(record.identity.provider);
+    expect(direct.identity.provider).toBe(record.identity.provider);
+    expect(wrapped.identity.configuration).toMatch(/^json-signed-zero-hints-v1:/);
+    expect(direct.identity.configuration).toMatch(/^json-signed-zero-hints-v1:/);
+    expect(wrapped.identity.configuration).not.toBe(direct.identity.configuration);
+    expect(() => restoreSession(record.snapshot, record.identity)).not.toThrow();
+    for (const identity of [wrapped.identity, direct.identity]) {
+      expect(() => restoreSession(record.snapshot, identity)).toThrow(SessionReplayError);
+      expect(identity.configuration).not.toBe(record.identity.configuration);
+    }
+    const valueDigest = digest([
+      fromZod(native, options).buildList(2, wrapped.session('trial')),
+      fromZod(native, options).buildValidated(),
+      await fromZodAsync(native, options).buildValidatedAsync(wrapped.session(7)),
+    ]);
+    expect(valueDigest).not.toBe(record.oldGolden);
+  }
+  const int = nativeZod.int().min(0).max(120);
+  const wrapped = zodAdapter(int, { profile: 'boundary' }).generation();
+  const raw = {
+    ...nativeZod.toJSONSchema(int, { io: 'input', target: 'draft-2020-12' }),
+    minimum: -0,
+  };
+  const direct = jsonSchemaAdapter(raw, { profile: 'boundary' });
+  for (const adapter of [wrapped, direct]) {
+    expect(adapter.identity.fingerprint).toBe(oldRawInteger.settings.fingerprint);
+    expect(() => restoreSession(oldRawInteger, adapter.identity)).toThrow(SessionReplayError);
+  }
+  const plus = wrapped.create(wrapped.session(42));
+  expect(plus).not.toBe(-0);
+  expect(
+    Array.from({ length: 20 }, (_, seed) => direct.create(direct.session(seed))).some((value) =>
+      Object.is(value, -0)
+    )
+  ).toBe(true);
 });
 
 it('rejects a saved replay after the Zod converter changes the input schema', () => {

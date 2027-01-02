@@ -54,6 +54,14 @@ numbers, presence, oneofs and service method types/streaming flags without creat
 an RPC client. Field names are preserved by default; `keepCase: false` opts into
 native camelCase naming.
 
+Native explicit float/double defaults can distinguish `+0` from `-0`, and parsed
+`inf`, `-inf`, and `nan` are distinct from an accepted reflection `default: null`.
+Previously their JSON fingerprints collapsed. These default slots in the selected
+message's reachable type graph now use a versioned identity across profiles; old
+ambiguous checkpoints fail instead of resuming against a different default. Other
+field types, ordinary numeric defaults, ignored scalar collection defaults, and
+unrelated message definitions keep the existing fingerprint and replay sequence.
+
 Budgets bound schema text, imports, decoded/generated structure, repeated values,
 strings and buffers. Encoded input size is checked before decoding and encoded
 output size is checked before returning. Native decoding has its own recursion

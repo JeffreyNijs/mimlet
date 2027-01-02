@@ -178,7 +178,7 @@ process keeps prepared generators and reuses one for equal content:
   compiled validator and copies of the schema, typically 40 to 100 KB for a generated
   API response schema, so the default keeps a few tens of MB at most.
 - **Scope and versions.** The store is on `globalThis` under
-  `Symbol.for('mimlet.generators.v2')`, with one store per package version and cache
+  `Symbol.for('mimlet.generators.v3')`, with one store per package version and cache
   schema revision. Distinct package versions or incompatible preparation-store shapes
   in one process never share entries, even during same-version development. It survives a
   module that is evaluated again in the same realm, such as Vitest with `isolate: false` and
@@ -233,6 +233,32 @@ any schema-position references retains its identity even when its unused diction
 projection. Roots containing references conservatively version when the root or any prepared
 supplied reference projection may change, including entries not reached in a particular draw.
 Ordinary unchanged absolute and root-local reference graphs remain compatible.
+
+A numeric `+0` and `-0` in a sampled `const` or `enum` can produce distinct
+JavaScript values. Their fingerprints now distinguish the signs across profiles.
+Signed `default` hints use a versioned configuration only for the defaults
+profile; signed `examples` for the examples/realistic profiles. Defaults
+overridden by a const, or examples overridden by a const/enum, do not version
+an identity. Eligible inclusive numeric endpoints that the boundary profile can
+literalize are versioned in that profile's configuration, including root-local
+definitions but not bounds in independently supplied documents (those are not
+boundary-hinted). Ordinary counts, exclusive or otherwise unavailable endpoints,
+and unaffected profiles retain the historical fingerprint, configuration and
+seed sequence.
+
+Old ambiguous checkpoints fail explicitly for either sign. This includes
+boundary histories from adapters that delegate to JSON Schema (for example
+Zod): their old identities could also refer to raw JSON input with a differently
+signed endpoint. Registered custom assertion keywords include signed numeric
+zero in raw constraints, because the validator callback may distinguish the
+signs; non-asserting annotations (including unreferenced `contentSchema`) do not.
+For built-in generation and validation,
+any schema-position reference in the root conservatively includes all prepared
+supplied references/definitions, including unused entries. A root without
+schema-position references does not version an unused dictionary or definition.
+An explicit custom provider can inspect every raw schema and reference value,
+so any numeric zero in that input is included in the fingerprint boundary.
+
 The dictionary can hold more schemas than the root uses, such as a whole OpenAPI
 component set: only the references the schema reaches, directly or through other
 references, are compiled. A reference that cannot be prepared fails the adapter only

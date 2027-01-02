@@ -121,3 +121,67 @@ export function prepareProtobufSchema({
   const shape = root.toJSON();
   return { root, type, shape };
 }
+
+/**
+ * JSON.stringify on the native shape historically merges signed zero and turns nonfinite
+ * defaults into null. Preserve ordinary shape bytes, but distinguish all old-ambiguous
+ * identities for reachable floating fields. Explicit null is accepted by the reflection
+ * adapter and used to share the nonfinite default's identity as well.
+ */
+export function protobufFingerprint(shape: unknown, type: Type): string {
+  type DefaultTag =
+    | 'explicit-null'
+    | 'negative-zero'
+    | 'positive-zero'
+    | 'nan'
+    | 'negative-infinity'
+    | 'positive-infinity';
+  const slots: Array<readonly [field: string, value: DefaultTag]> = [];
+  const visited = new Set<Type>();
+  const pending = [type];
+  while (pending.length > 0) {
+    const message = pending.pop();
+    if (!message || visited.has(message)) {
+      continue;
+    }
+    visited.add(message);
+    for (const field of message.fieldsArray) {
+      if (
+        !field.repeated &&
+        !(field instanceof protobuf.MapField) &&
+        (field.type === 'float' || field.type === 'double') &&
+        field.options &&
+        Object.hasOwn(field.options, 'default')
+      ) {
+        const value: unknown = field.options.default;
+        let tag: DefaultTag | undefined;
+        if (value === null) {
+          tag = 'explicit-null';
+        } else if (typeof value === 'number') {
+          if (value === 0) {
+            tag = Object.is(value, -0) ? 'negative-zero' : 'positive-zero';
+          } else if (!Number.isFinite(value)) {
+            tag = Number.isNaN(value)
+              ? 'nan'
+              : value < 0
+                ? 'negative-infinity'
+                : 'positive-infinity';
+          }
+        }
+        if (tag !== undefined) {
+          slots.push([field.fullName, tag]);
+        }
+      }
+      if (field.resolvedType instanceof protobuf.Type) {
+        pending.push(field.resolvedType);
+      }
+    }
+  }
+  if (slots.length === 0) {
+    return JSON.stringify({ shape, message: type.fullName });
+  }
+  // Fully-qualified field names are unambiguous in the native graph. Keep the existing
+  // shape's insertion order, and sort these additional tags independently of traversal.
+  slots.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `protobuf-numeric-defaults-v1:${JSON.stringify({ shape, message: type.fullName, slots })}`;
+}
