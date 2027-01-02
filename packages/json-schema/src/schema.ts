@@ -722,6 +722,76 @@ export function fingerprint(value: unknown): string {
 }
 
 const dataKeywords = new Set(['const', 'enum', 'default', 'examples']);
+/**
+ * The historical JSON fingerprint collapses numeric +0 and -0. Version only projections
+ * whose numeric values can be observed by a generation profile. Both signs need the new
+ * identity: an old checkpoint cannot reveal which sign was in its source.
+ */
+export function producerFingerprint(
+  source: JsonSchema,
+  references: Readonly<Record<string, JsonSchema>>,
+  sampling: JsonSchema,
+  preparedReferences: ReadonlyMap<string, JsonSchema>,
+  usesReferences: boolean,
+  observesRawInput: boolean
+): string {
+  const legacy = fingerprint({ schema: source, references });
+  const slots: Array<readonly [path: string, sign: 'positive-zero' | 'negative-zero']> = [];
+  const data = (value: unknown, path: string): void => {
+    if (typeof value === 'number' && value === 0) {
+      slots.push([path, Object.is(value, -0) ? 'negative-zero' : 'positive-zero']);
+    } else if (value && typeof value === 'object') {
+      for (const [name, child] of Object.entries(value)) {
+        data(child, `${path}/${pointer(name)}`);
+      }
+    }
+  };
+  // Walk only actual schema positions. "default" may be an ordinary property/definition
+  // name, and a const object may contain arbitrary data keys that look like keywords.
+  const visit = (schema: JsonSchema, path: string): void => {
+    if (typeof schema === 'boolean') {
+      return;
+    }
+    for (const [name, value] of Object.entries(schema)) {
+      const childPath = `${path}/${pointer(name)}`;
+      if (dataKeywords.has(name) || name === 'minimum' || name === 'maximum') {
+        data(value, childPath);
+      } else if (maps.has(name)) {
+        // A definition cannot contribute to a root with no schema-position references.
+        if (name !== '$defs' || usesReferences) {
+          for (const [key, child] of Object.entries(value as Record<string, JsonSchema>)) {
+            visit(child, `${childPath}/${pointer(key)}`);
+          }
+        }
+      } else if (arrays.has(name)) {
+        (value as JsonSchema[]).forEach((child, index) => visit(child, `${childPath}/${index}`));
+      } else if (singles.has(name) || name === 'items') {
+        visit(value as JsonSchema, childPath);
+      }
+    }
+  };
+  if (observesRawInput) {
+    // Explicit providers receive the entire raw schema and dictionary and can even observe
+    // signed structural counts; the built-in generation projection does not sample them.
+    data(source, '/schema');
+    data(references, '/references');
+  } else {
+    visit(sampling, '/schema');
+    if (usesReferences) {
+      for (const [uri, schema] of preparedReferences) {
+        visit(schema, `/references/${pointer(uri)}`);
+      }
+    }
+  }
+  if (slots.length === 0) {
+    return legacy;
+  }
+  // Match the historical JSON key-order independence. Escaped paths and typed signs are
+  // separate data, not in-band substitutes that could collide with a literal string.
+  slots.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `json-signed-zero-v1:${fingerprint({ legacy, slots })}`;
+}
+
 /** Find where the schema or one of its references uses a `$ref` that resolves to `target`. */
 export function locateReference(
   target: string,

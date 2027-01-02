@@ -9,7 +9,7 @@ import type { Namespace, Root } from 'protobufjs';
 import protobuf from 'protobufjs';
 import { createProtobufCodecs } from './codecs.js';
 import { createProtobufGenerator } from './generation.js';
-import { prepareProtobufSchema } from './schema.js';
+import { prepareProtobufSchema, protobufFingerprint } from './schema.js';
 import type { ProtobufFixtureOptions } from './types.js';
 import { createProtobufValidation } from './validation.js';
 import { ProtobufFixtureError, bound, fail } from './values.js';
@@ -50,7 +50,7 @@ export function protobufAdapter(
     maxSchemaCharacters,
   });
   const identity = Object.freeze({
-    fingerprint: JSON.stringify({ shape, message: type.fullName }),
+    fingerprint: protobufFingerprint(shape, type),
     // Keep the legacy generation identity for replay of unchanged parsed schemas.
     // The fingerprint above still detects native parser changes to the schema shape.
     provider: 'test-builders/protobufjs@8.8.0/v1',

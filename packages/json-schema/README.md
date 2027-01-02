@@ -178,7 +178,7 @@ process keeps prepared generators and reuses one for equal content:
   compiled validator and copies of the schema, typically 40 to 100 KB for a generated
   API response schema, so the default keeps a few tens of MB at most.
 - **Scope and versions.** The store is on `globalThis` under
-  `Symbol.for('mimlet.generators.v2')`, with one store per package version and cache
+  `Symbol.for('mimlet.generators.v3')`, with one store per package version and cache
   schema revision. Distinct package versions or incompatible preparation-store shapes
   in one process never share entries, even during same-version development. It survives a
   module that is evaluated again in the same realm, such as Vitest with `isolate: false` and
@@ -233,6 +233,18 @@ any schema-position references retains its identity even when its unused diction
 projection. Roots containing references conservatively version when the root or any prepared
 supplied reference projection may change, including entries not reached in a particular draw.
 Ordinary unchanged absolute and root-local reference graphs remain compatible.
+
+A numeric `+0` and `-0` in a `const`, `enum`, `default`, `examples`, `minimum`, or
+`maximum` schema slot may generate distinct JavaScript values. Such schemas use a
+new identity domain for both signs, across profiles, because the old fingerprint
+could not distinguish them. Old ambiguous checkpoints fail explicitly. Ordinary
+structural counts (such as `minItems: 0`) and exclusive bounds retain the old
+identity. For built-in generation, supplied references/definitions are considered
+conservatively when the root uses references; a root without references does not
+version an unused reference dictionary or definition. An explicit custom provider
+can inspect every raw schema and reference value, so any numeric zero in that input
+is included in the signed-number identity boundary.
+
 The dictionary can hold more schemas than the root uses, such as a whole OpenAPI
 component set: only the references the schema reaches, directly or through other
 references, are compiled. A reference that cannot be prepared fails the adapter only

@@ -31,6 +31,7 @@ import {
   locateReference,
   normalizeId,
   prepare,
+  producerFingerprint,
   providerResources,
   SchemaGenerationError,
   SchemaPreparationError,
@@ -525,7 +526,14 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
       referencesText ?? JSON.stringify(references)
     }`.includes('"date-time"');
     const identity = Object.freeze({
-      fingerprint: fingerprint({ schema: source, references }),
+      fingerprint: producerFingerprint(
+        source,
+        references,
+        sampling,
+        context.normalizedReferences,
+        rootHasReferences,
+        provider !== undefined
+      ),
       provider: provider?.id ?? defaultProviderIdentity,
       configuration: fingerprint({
         profile,
