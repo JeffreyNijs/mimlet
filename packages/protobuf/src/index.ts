@@ -51,6 +51,8 @@ export function protobufAdapter(
   });
   const identity = Object.freeze({
     fingerprint: JSON.stringify({ shape, message: type.fullName }),
+    // Keep the legacy generation identity for replay of unchanged parsed schemas.
+    // The fingerprint above still detects native parser changes to the schema shape.
     provider: 'test-builders/protobufjs@8.8.0/v1',
     configuration: JSON.stringify({ profile, listLength, maxDepth, maxNodes, maxBytes }),
   });
@@ -133,7 +135,7 @@ export function protobufAdapter(
     builder: () => createSchemaBuilder(standard, create, { ...options, defaultSession: session }),
     metadata: Object.freeze({
       message: type.fullName,
-      nativeVersion: '8.8.0',
+      nativeVersion: '8.8.1',
       network: false,
       integers64: 'bigint',
       unknownWireFields: 'discarded',
