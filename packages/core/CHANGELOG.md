@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-beta.10
+
+### Patch Changes
+
+- 2463152: Explicitly reject resizable ArrayBuffers (including their views), detached ArrayBuffers and their detached views during fixture capture. Ordinary fixed-length buffers and shared backing-store aliases remain supported; capture does not claim to reconstruct unsupported buffer state.
+- 2463152: Document a known beta.10 type-level limitation: `setPath` may accept `undefined` for an optional leaf whose assignment type excludes it under `exactOptionalPropertyTypes`. Use `omitPath` to remove a property or a strict typed fluent setter for assignment. This pre-existing limitation remains open for stable release and does not change the runtime path safety contract.
+- 2463152: Correct session restore of valid escaped scope/counter names and reject malformed persisted settings. Recheck uniqueness budgets after nested generation. The persisted algorithm and compatible existing session sequences remain unchanged.
+
 ## 0.1.0-beta.9
 
 ### Minor Changes

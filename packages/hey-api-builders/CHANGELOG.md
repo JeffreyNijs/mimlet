@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.0-beta.10
+
+### Patch Changes
+
+- 2463152: Document and test an exact OpenAPI operation, status and media-type response recipe validated against the original response schema.
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+  - @mimlet/core@0.1.0-beta.10
+
 ## 3.0.0-beta.9
 
 ### Patch Changes

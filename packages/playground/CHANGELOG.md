@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.0-beta.10
+
+### Minor Changes
+
+- cd453a1: Copy generated fixtures as JSON directly from the playground. Copying is user-initiated and write-only, and the existing download remains available when copying is unavailable.
+
+### Patch Changes
+
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+  - @mimlet/core@0.1.0-beta.10
+  - @mimlet/json-schema@0.1.0-beta.10
+
 ## 0.1.0-beta.9
 
 ### Patch Changes

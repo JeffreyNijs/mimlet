@@ -1,5 +1,19 @@
 # @mimlet/arktype
 
+## 0.1.0-beta.10
+
+### Patch Changes
+
+- 2463152: Reject lossy native input JSON Schema projections even when an ArkType scope configures a custom fallback. Use a native factory when automatic generation cannot faithfully project input.
+- 2463152: Distinguish positive and negative zero when the native schema hints or defaults can affect generation. Existing unambiguous checkpoints retain their supported identity. Affected older ambiguous checkpoint identities fail explicitly rather than silently continuing a different sequence; use the original pinned release for such replays or capture the concrete data.
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+  - @mimlet/core@0.1.0-beta.10
+  - @mimlet/json-schema@0.1.0-beta.10
+
 ## 0.1.0-beta.9
 
 ### Patch Changes

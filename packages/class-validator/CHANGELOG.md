@@ -1,5 +1,15 @@
 # @mimlet/class-validator
 
+## 0.1.0-beta.10
+
+### Patch Changes
+
+- 2463152: Explain standalone DTO reflection metadata setup and direct core imports for named builders; distinguish it from framework-provided metadata setup.
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+  - @mimlet/core@0.1.0-beta.10
+
 ## 0.1.0-beta.9
 
 ### Patch Changes

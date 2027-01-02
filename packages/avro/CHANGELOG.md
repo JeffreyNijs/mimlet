@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-beta.10
+
+### Patch Changes
+
+- 2463152: Update the exact native avsc runtime to 5.7.10. Preserve the explicitly documented `avsc@5.7.9/bigint-wrapped-v1` generation baseline and existing compatible replay identities, including the signed-zero distinction and conservative refusal of ambiguous histories. The historical 5.7.9 SDK remains an isolated test alias, not a runtime dependency.
+- 2463152: Distinguish positive and negative zero when the native schema hints or defaults can affect generation. Existing unambiguous checkpoints retain their supported identity. Affected older ambiguous checkpoint identities fail explicitly rather than silently continuing a different sequence; use the original pinned release for such replays or capture the concrete data.
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+  - @mimlet/core@0.1.0-beta.10
+
 ## 0.1.0-beta.9
 
 ### Patch Changes
