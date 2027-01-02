@@ -1,6 +1,6 @@
 # Native TypeBox builders
 
-`@mimlet/typebox` accepts native `typebox` schemas. Releases, including betas, are published on npm's `latest` tag. The peer range accepts `typebox` `>=1.3.34 <2`; `typebox@1.3.34` and `typebox@1.4.9` are tested against the packed adapter, and `mimlet doctor` reports a newer, untested TypeBox 1 release as `PEER_VERSION_UNTESTED`. Releases before 1.3.34 are not supported; 1.3.30 through 1.3.33 report some JSON Pointer error paths ambiguously.
+`@mimlet/typebox` accepts native `typebox` schemas. Releases, including betas, are published on npm's `latest` tag. The peer range accepts `typebox` `>=1.3.34 <2`; `typebox@1.3.34`, `typebox@1.4.9`, and `typebox@1.4.13` are tested against the packed adapter, and `mimlet doctor` reports a newer, untested TypeBox 1 release as `PEER_VERSION_UNTESTED`. Releases before 1.3.34 are not supported; 1.3.30 through 1.3.33 report some JSON Pointer error paths ambiguously.
 
 **Published beta.9:** strict TypeScript consumers should pin `typebox@1.3.34`. The published adapter's inferred declarations fail on TypeBox 1.4.9 and 1.4.13, even when runtime use works. The current source can differ from the published npm artifact; retain that pin until a fixed adapter is released.
 
