@@ -360,6 +360,7 @@ interface ReferenceScope {
   readonly anonymousRoot?: string;
   readonly preserveRootFragments?: boolean;
   readonly onProjectionChange: () => void;
+  readonly onReference?: () => void;
 }
 
 /** Legacy definitions are renamed only at schema keyword positions, not at arbitrary
@@ -499,6 +500,7 @@ export function prepare(
         continue;
       }
       if (name === '$ref') {
+        scope.onReference?.();
         if (typeof value !== 'string') {
           throw new SchemaPreparationError('A reference must be a string', path);
         }

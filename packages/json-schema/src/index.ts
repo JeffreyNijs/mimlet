@@ -480,12 +480,16 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
         anonymousRoot += ':root';
       }
     }
-    let projectionChanged = context.projectionChanged;
+    let rootProjectionChanged = false;
+    let rootHasReferences = false;
     const sampling = prepare(source, selected, maximum, context.knownFormats, context.extensions, {
       resolve: context.validator.opts.uriResolver.resolve.bind(context.validator.opts.uriResolver),
       preserveRootFragments: !shadowable,
       onProjectionChange: () => {
-        projectionChanged = true;
+        rootProjectionChanged = true;
+      },
+      onReference: () => {
+        rootHasReferences = true;
       },
       ...(anonymousRoot === undefined ? {} : { anonymousRoot }),
     });
@@ -536,7 +540,11 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
         // Preserve the established identity for unaffected projections (including absolute
         // refs). If URI/fragment/resource semantics change, reject the old checkpoint rather
         // than quietly generating a new sequence; the custom provider still sees raw input.
-        ...(!provider && projectionChanged ? { references: 'offline-resource-scopes-v1' } : {}),
+        // A root without any schema-position refs cannot use the supplied projections.
+        // For roots with refs, conservatively consider all successfully prepared references.
+        ...(!provider && rootHasReferences && (rootProjectionChanged || context.projectionChanged)
+          ? { references: 'offline-resource-scopes-v1' }
+          : {}),
         extensions: options.extensionIdentity ?? '',
         keywords: Object.keys(keywords).sort(),
         annotations: annotations.slice().sort(),

@@ -282,6 +282,18 @@ const cases = [
     { [`${base}defs.json`]: { $defs: { wrapper: { const: 'EXT' } } } },
     { left: 'EXT', right: 'ROOT' },
   ],
+  ...[
+    './schemas/root.json',
+    'schemas/./root.json',
+    'schemas/a/../root.json',
+    'https://example.invalid/schemas/./root.json',
+    'schemas/root.json',
+  ].map((id) => [
+    `root self-pointer with exact registered ID ${id}`,
+    { $id: id, $defs: { a: { const: 'A' } }, $ref: 'root.json#/$defs/a' },
+    {},
+    'A',
+  ]),
   [
     'relative pointer to a root with a differently cased ID',
     {
@@ -466,6 +478,38 @@ describe('offline reference scopes in the packed package', () => {
       },
     });
     assert.equal(adapter.create(), 'CUSTOMER');
+  });
+  it('does not version a root without references because unused documents need projection changes', () => {
+    // Captured from the official beta.9 tarball, cache disabled, seed 42.
+    const schema = { type: 'integer', minimum: 1, maximum: 10 };
+    const references = {
+      [`${base}one.json`]: { $ref: 'two.json' },
+      [`${base}two.json`]: { const: 'TWO' },
+    };
+    const cases = [
+      ['minimal', '39abfb6d9d5533d3', [6, 10, 5, 2, 6]],
+      ['random', '84fc212b3101f593', [9, 1, 10, 8, 8]],
+      ['realistic', '1bb050fbc57426fe', [5, 8, 5, 2, 9]],
+      ['boundary', '42fbbdcfbb8c8c84', [10, 1, 1, 1, 1]],
+      ['defaults', 'a6f088a764dd2b70', [8, 2, 4, 8, 7]],
+      ['examples', 'd4201d941da6ddc3', [2, 8, 5, 6, 1]],
+    ];
+    for (const [profile, configuration, expected] of cases) {
+      for (const maxEntries of [0, 256]) {
+        configureGeneratorCache({ maxEntries });
+        const adapter = jsonSchemaAdapter(schema, { references, profile });
+        assert.deepEqual(adapter.identity, {
+          fingerprint: 'json-fnv1a64-v1:ab7b4a662de90f28',
+          provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+          configuration: `json-fnv1a64-v1:${configuration}`,
+        });
+        const session = adapter.session(42);
+        assert.deepEqual(
+          Array.from({ length: 5 }, () => adapter.create(session)),
+          expected
+        );
+      }
+    }
   });
   it('continues a published beta.9 checkpoint for unchanged absolute references', () => {
     // Captured from the official beta.9 tarball in a fresh cache-disabled process.
