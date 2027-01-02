@@ -101,6 +101,10 @@ export type ScenarioPatchFields<V> = V extends Unpatchable
 type PatchObject<V> = ScenarioPatchFields<V> & { readonly [Symbol.hasInstance]?: never };
 
 interface ScenarioOperations<T extends object, Async extends boolean, D> {
+  /** Append an independent scenario as ordinary nodes. The fragment keeps its session scopes. */
+  include<U extends object, B extends boolean, E>(
+    fragment: Scenario<U, B, E> & ([Names<T> & Names<NoInfer<U>>] extends [never] ? unknown : never)
+  ): Scenario<T & U, Either<Async, B>, D & E>;
   /** Dependencies must already exist, making cycles and forward references impossible. */
   node<
     N extends string,
@@ -218,6 +222,7 @@ type Patcher = (
 ) => unknown;
 interface NodeDefinition {
   readonly name: string;
+  readonly scopeName: string;
   readonly dependencies: ReadonlyArray<string>;
   readonly factory: Factory;
   readonly origin: string;
@@ -231,6 +236,7 @@ interface Definition {
   readonly nodes: ReadonlyArray<NodeDefinition>;
   readonly traits: ReadonlyArray<string>;
 }
+const scenarioDefinitions = new WeakMap<object, Definition>();
 const NAME_LIMIT = 64;
 const CAUSE_LIMIT = 200;
 /** On one line, at most `limit` characters. */
@@ -402,7 +408,7 @@ function makeScenario(definition: Definition) {
     }
     return [
       Object.freeze(dependencies),
-      session.scope('scenario', definition.name, 'node', node.name),
+      session.scope('scenario', node.scopeName, 'node', node.name),
     ] as const;
   };
   const execute = (nodes: readonly NodeDefinition[], session: GenerationSession) => {
@@ -453,7 +459,36 @@ function makeScenario(definition: Definition) {
     execute(definition.nodes, session);
   const buildAsync = (session: GenerationSession = createTestSession()) =>
     executeAsync(definition.nodes, session);
-  return Object.freeze({
+  const scenario = Object.freeze({
+    include(fragment: object) {
+      const source = scenarioDefinitions.get(fragment);
+      if (!source) {
+        fail('Expected a scenario created by this Mimlet core instance');
+      }
+      if (definition.nodes.length + source.nodes.length > definition.maxNodes) {
+        fail('Including the scenario would exceed the node budget');
+      }
+      const occupied = new Set(definition.nodes.map((node) => node.name));
+      for (const node of source.nodes) {
+        if (occupied.has(node.name)) {
+          fail('Duplicate scenario node', node.name);
+        }
+      }
+      const traits = new Set(definition.traits);
+      for (const trait of source.traits) {
+        if (traits.has(trait)) {
+          throw new ScenarioError(
+            'SCENARIO_CONFLICT',
+            `Duplicate scenario trait: ${quoted(trait)}`
+          );
+        }
+      }
+      return makeScenario({
+        ...definition,
+        nodes: [...definition.nodes, ...source.nodes],
+        traits: [...definition.traits, ...source.traits],
+      });
+    },
     node(name: string, dependencies: ReadonlyArray<string>, factory: Factory) {
       validName(name);
       callable(factory);
@@ -473,7 +508,14 @@ function makeScenario(definition: Definition) {
         ...definition,
         nodes: [
           ...definition.nodes,
-          { name, dependencies: [...dependencies], factory, origin: 'definition', patches: [] },
+          {
+            name,
+            scopeName: definition.name,
+            dependencies: [...dependencies],
+            factory,
+            origin: 'definition',
+            patches: [],
+          },
         ],
       });
     },
@@ -624,6 +666,8 @@ function makeScenario(definition: Definition) {
       });
     },
   });
+  scenarioDefinitions.set(scenario, definition);
+  return scenario;
 }
 export function createScenario(options: ScenarioOptions = {}): Scenario {
   const name = options.name ?? 'default';
