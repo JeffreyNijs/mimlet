@@ -65,11 +65,36 @@ const native: FillNative<References> = {
   },
 };
 
+// Name the contract in terms of public aliases, so emitted declarations do not capture
+// the build-time arity of TypeBox's internal StaticType generic.
+type TypeBoxAdapterContract<S extends TSchema, Input, Output> = Readonly<{
+  source: S;
+  standard: StandardSchemaV1<Input, Output>;
+  identity: Readonly<{ fingerprint: string; provider: typeof provider; configuration: string }>;
+  session: (seed?: SessionKey) => GenerationSession;
+  metadata: Readonly<{ generation: 'native-defaults'; validation: 'native-strict' }>;
+  check: (value: unknown) => value is Input;
+  issues: (value: unknown) => ValidationIssue[];
+  decode(value: Input): Output;
+  encode(value: Output): Input;
+  create(execution?: GenerationSession): Input;
+}>;
+
+type TypeBoxVariantAdapterContract<
+  S extends TSchema & { readonly anyOf: readonly TSchema[] },
+  I extends TypeBoxVariantIndex<S['anyOf']>,
+  C extends TProperties,
+> = TypeBoxAdapterContract<S, StaticEncode<S['anyOf'][I], C>, StaticDecode<S, C>> &
+  Readonly<{
+    variantSource: S['anyOf'][I];
+    metadata: Readonly<{ generation: 'native-defaults'; validation: 'native-strict'; variant: I }>;
+  }>;
+
 /** Preserve native codecs and references instead of reducing the schema to JSON. */
 export function typeBoxAdapter<S extends TSchema, C extends TProperties = Record<never, never>>(
   source: S,
   options: TypeBoxOptions<C> = {}
-) {
+): TypeBoxAdapterContract<S, StaticEncode<S, C>, StaticDecode<S, C>> {
   type Input = StaticEncode<S, C>;
   type Output = StaticDecode<S, C>;
   const context: C = { ...options.context } as C;
@@ -295,7 +320,7 @@ export function typeBoxVariantAdapter<
   S extends TSchema & { readonly anyOf: readonly TSchema[] },
   const I extends TypeBoxVariantIndex<S['anyOf']>,
   C extends TProperties = Record<never, never>,
->(source: S, index: I, options: TypeBoxOptions<C> = {}) {
+>(source: S, index: I, options: TypeBoxOptions<C> = {}): TypeBoxVariantAdapterContract<S, I, C> {
   if (
     !source ||
     !Array.isArray(source.anyOf) ||

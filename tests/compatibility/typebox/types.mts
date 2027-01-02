@@ -127,6 +127,31 @@ legacyVariant(LegacyPet, -1);
 // @ts-expect-error Inputs do not degrade to any/never.
 legacyDogs.build().bark.toFixed();
 
+// Direct adapter declarations keep the native context and codec types, not only builders.
+const contextualAdapter = typeBoxAdapter(Ref, { context });
+expectType<typeof Ref>(contextualAdapter.source);
+expectType<string>(contextualAdapter.create().id);
+// @ts-expect-error The native reference context resolves the input shape.
+contextualAdapter.decode({ id: 1 });
+const timestampAdapter = typeBoxAdapter(Timestamp);
+expectType<Date>(timestampAdapter.decode(42));
+// @ts-expect-error Decode receives encoded values.
+timestampAdapter.decode(new Date());
+const selectedAdapter = typeBoxVariantAdapter(wholeCodec, 1);
+expectType<typeof wholeCodec>(selectedAdapter.source);
+expectType<(typeof wholeCodec.anyOf)[1]>(selectedAdapter.variantSource);
+expectType<1>(selectedAdapter.metadata.variant);
+expectType<{ kind: 'dog'; bark: boolean }>(selectedAdapter.create());
+expectType<{ pet: { kind: 'cat'; lives: number } | { kind: 'dog'; bark: boolean } }>(
+  selectedAdapter.decode({ kind: 'dog', bark: true })
+);
+// @ts-expect-error Decode must receive the selected branch, not the entire union.
+selectedAdapter.decode({ kind: 'cat', lives: 9 });
+// @ts-expect-error The result contains the union codec's decoded wrapper.
+selectedAdapter.encode({ kind: 'dog', bark: true });
+// @ts-expect-error The returned variant metadata is readonly.
+selectedAdapter.metadata.variant = 1;
+
 // Generic helpers over an unresolved schema keep the synchronous builder type.
 import type { BuilderPatch } from '@mimlet/core';
 import type { StaticEncode, TObject } from 'typebox';

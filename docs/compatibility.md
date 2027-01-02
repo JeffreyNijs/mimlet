@@ -226,6 +226,12 @@ TypeBox to `>=0.34.48 <=0.34.52`. Alpha.4 widened ArkType to `>=2.2.5 <=2.2.7` a
 Faker to `>=10.5.0 <=10.6.0`; alpha.3 pinned them to 2.2.5 and 10.5.0. Until
 `0.1.0-beta.2`, the peer range was the tested range.
 
+The published `@mimlet/typebox@0.1.0-beta.9` exposes build-time TypeBox internals in its
+declarations. Strict consumers should pin `typebox@1.3.34`; 1.4.9 (listed above) and 1.4.13 fail
+declaration checking even when runtime use works.
+The table describes current source, not a released fix. Keep the 1.3.34 pin until
+a fixed adapter is published.
+
 The published `@mimlet/zod@0.1.0-beta.9` requires Zod 4.6.6 or later in the 4.x line
 after the [Zod security advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 Published betas 0.1.0-beta.4 through 0.1.0-beta.8 had a 4.3.0 minimum
