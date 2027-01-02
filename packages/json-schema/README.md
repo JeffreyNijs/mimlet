@@ -251,7 +251,8 @@ boundary histories from adapters that delegate to JSON Schema (for example
 Zod): their old identities could also refer to raw JSON input with a differently
 signed endpoint. Registered custom assertion keywords include signed numeric
 zero in raw constraints, because the validator callback may distinguish the
-signs; non-asserting annotations do not. For built-in generation and validation,
+signs; non-asserting annotations (including unreferenced `contentSchema`) do not.
+For built-in generation and validation,
 any schema-position reference in the root conservatively includes all prepared
 supplied references/definitions, including unused entries. A root without
 schema-position references does not version an unused dictionary or definition.

@@ -969,6 +969,112 @@ const profileHistorical = {
     ],
     next: [0, 0, 0, 0, 0],
   },
+  contentConst: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:4f12b91bb5daf121',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:84fc212b3101f593',
+    },
+    operations: 2,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:4f12b91bb5daf121","s32:json-fnv1a64-v1:84fc212b3101f593"]',
+        2,
+      ],
+    ],
+    next: [6, 8, 5, 7, 8],
+  },
+  contentDefault: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:3f04108f66449884',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:a6f088a764dd2b70',
+    },
+    operations: 2,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:3f04108f66449884","s32:json-fnv1a64-v1:a6f088a764dd2b70"]',
+        2,
+      ],
+    ],
+    next: [1, 3, 3, 1, 2],
+  },
+  contentBounds: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:84af0a044e9b5d99',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:42fbbdcfbb8c8c84',
+    },
+    operations: 6,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:84af0a044e9b5d99","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s0:"]',
+        2,
+      ],
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:84af0a044e9b5d99","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s14:/contentSchema"]',
+        2,
+      ],
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:84af0a044e9b5d99","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84"]',
+        2,
+      ],
+    ],
+    next: [1, 1, 10, 10, 1],
+  },
+  contentRefConst: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:80311881bf6eb2d0',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:84fc212b3101f593',
+    },
+    operations: 2,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:80311881bf6eb2d0","s32:json-fnv1a64-v1:84fc212b3101f593"]',
+        2,
+      ],
+    ],
+    next: [0, 0, 0, 0, 0],
+  },
+  contentRefDefault: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:4b591e70108c3de9',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:a6f088a764dd2b70',
+    },
+    operations: 2,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:4b591e70108c3de9","s32:json-fnv1a64-v1:a6f088a764dd2b70"]',
+        2,
+      ],
+    ],
+    next: [0, 0, 0, 0, 0],
+  },
+  contentRefBounds: {
+    identity: {
+      fingerprint: 'json-fnv1a64-v1:56dc4a5d3c984088',
+      provider: 'json-schema-faker@0.6.3+ajv@8.20.0',
+      configuration: 'json-fnv1a64-v1:42fbbdcfbb8c8c84',
+    },
+    operations: 6,
+    streams: [
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:56dc4a5d3c984088","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s0:"]',
+        2,
+      ],
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:56dc4a5d3c984088","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84","s8:boundary","s14:/contentSchema"]',
+        2,
+      ],
+      [
+        '["s34:json-schema-faker@0.6.3+ajv@8.20.0","s32:json-fnv1a64-v1:56dc4a5d3c984088","s32:json-fnv1a64-v1:42fbbdcfbb8c8c84"]',
+        2,
+      ],
+    ],
+    next: [0, 0, 0, 0, 0],
+  },
 };
 
 describe('profile-active signed hint identity', () => {
@@ -1012,13 +1118,45 @@ describe('profile-active signed hint identity', () => {
       { $defs: { n: { type: 'number', minimum: z, maximum: z } }, $ref: '#/$defs/n' },
       { profile: 'boundary' },
     ],
+    contentConst: (z) => [
+      { type: 'integer', minimum: 1, maximum: 10, contentSchema: { const: z } },
+      { profile: 'random' },
+    ],
+    contentDefault: (z) => [
+      { type: 'integer', minimum: 1, maximum: 10, contentSchema: { type: 'number', default: z } },
+      { profile: 'defaults' },
+    ],
+    contentBounds: (z) => [
+      {
+        type: 'integer',
+        minimum: 1,
+        maximum: 10,
+        contentSchema: { type: 'number', minimum: z, maximum: z },
+      },
+      { profile: 'boundary' },
+    ],
+    contentRefConst: (z) => [
+      { contentSchema: { const: z }, $ref: '#/contentSchema' },
+      { profile: 'random' },
+    ],
+    contentRefDefault: (z) => [
+      { contentSchema: { type: 'number', default: z }, $ref: '#/contentSchema' },
+      { profile: 'defaults' },
+    ],
+    contentRefBounds: (z) => [
+      { contentSchema: { type: 'number', minimum: z, maximum: z }, $ref: '#/contentSchema' },
+      { profile: 'boundary' },
+    ],
   };
   afterEach(() => {
     clearGeneratorCache();
     configureGeneratorCache({ maxEntries: 256 });
   });
   for (const [name, make] of Object.entries(cases)) {
-    const affected = ['exampleRealistic', 'boundLocal'].includes(name);
+    const fingerprinted = name === 'contentRefConst';
+    const affected =
+      fingerprinted ||
+      ['exampleRealistic', 'boundLocal', 'contentRefDefault', 'contentRefBounds'].includes(name);
     it(`${name}: ${affected ? 'rejects ambiguous historical hint' : 'retains historical identity and exact continuation'}`, () => {
       for (const maxEntries of [0, 256]) {
         configureGeneratorCache({ maxEntries });
@@ -1030,10 +1168,20 @@ describe('profile-active signed hint identity', () => {
           const adapters = order.map((z) => jsonSchemaAdapter(...make(z)));
           const record = profileHistorical[name];
           for (const [index, a] of adapters.entries()) {
-            assert.equal(a.identity.fingerprint, record.identity.fingerprint);
+            if (fingerprinted) {
+              assert.match(a.identity.fingerprint, /^json-signed-zero-v1:/);
+              assert.notEqual(a.identity.fingerprint, adapters[1 - index].identity.fingerprint);
+            } else {
+              assert.equal(a.identity.fingerprint, record.identity.fingerprint);
+            }
             if (affected) {
-              assert.notEqual(a.identity.configuration, adapters[1 - index].identity.configuration);
-              assert.match(a.identity.configuration, /^json-signed-zero-hints-v1:/);
+              if (!fingerprinted) {
+                assert.notEqual(
+                  a.identity.configuration,
+                  adapters[1 - index].identity.configuration
+                );
+                assert.match(a.identity.configuration, /^json-signed-zero-hints-v1:/);
+              }
               assert.throws(() => restoreSession(checkpoint(record), a.identity), {
                 code: 'INVALID_SESSION_REPLAY',
               });

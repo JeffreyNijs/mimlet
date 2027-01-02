@@ -798,7 +798,11 @@ export function producerIdentity(
         (value as JsonSchema[]).forEach((child, index) =>
           visit(child, `${childPath}/${index}`, boundaryRoot)
         );
-      } else if (singles.has(name) || name === 'items') {
+      } else if (
+        (singles.has(name) && (name !== 'contentSchema' || usesReferences)) ||
+        name === 'items'
+      ) {
+        // contentSchema is an annotation, unless expressly reached by a reference.
         visit(value as JsonSchema, childPath, boundaryRoot);
       }
     }
