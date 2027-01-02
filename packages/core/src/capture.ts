@@ -61,6 +61,16 @@ function limited(condition: boolean, label: string): void {
 function unsupported(message: string): never {
   throw new FixtureCaptureError('UNSUPPORTED_FIXTURE', message);
 }
+// Feature-detect the native getter: the capture format targets ES2022 and does not
+// preserve resizable-buffer capacity or a view's fixed/length-tracking behavior.
+function rejectResizableBuffer(buffer: ArrayBufferLike): void {
+  if (
+    Object.getPrototypeOf(buffer) === ArrayBuffer.prototype &&
+    Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get?.call(buffer) === true
+  ) {
+    unsupported('Resizable ArrayBuffers require an explicit serializer');
+  }
+}
 /** Captures supported data graphs, including cycles and shared ArrayBuffer views. */
 export function captureFixture(value: unknown, options: CaptureOptions = {}): string {
   const limit = budgets(options);
@@ -172,18 +182,32 @@ export function captureFixture(value: unknown, options: CaptureOptions = {}): st
     } else if (prototype === ArrayBuffer.prototype) {
       nativeProperties();
       node.kind = 'buffer';
-      const bytes = new Uint8Array(value as ArrayBuffer);
+      rejectResizableBuffer(value as ArrayBuffer);
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(value as ArrayBuffer);
+      } catch (error) {
+        if (error instanceof TypeError) {
+          return unsupported('Detached ArrayBuffers require an explicit serializer');
+        }
+        throw error;
+      }
       bufferBytes += bytes.byteLength;
       limited(bufferBytes > limit.maxBufferBytes, 'buffer budget');
       node.data = text(Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(''));
     } else if (ArrayBuffer.isView(value)) {
-      limited(value.buffer.byteLength > limit.maxBufferBytes, 'buffer budget');
       const match = Object.entries(views).find(
         ([, constructor]) => prototype === constructor.prototype
       );
       if (!match) {
         return unsupported('Unsupported ArrayBuffer view');
       }
+      if (Object.hasOwn(value, 'buffer')) {
+        unsupported('Custom native-object properties require an explicit serializer');
+      }
+      const buffer = value.buffer;
+      rejectResizableBuffer(buffer);
+      limited(buffer.byteLength > limit.maxBufferBytes, 'buffer budget');
       nativeProperties(
         (name) =>
           match[0] !== 'DataView' &&
@@ -193,7 +217,7 @@ export function captureFixture(value: unknown, options: CaptureOptions = {}): st
           Number(name) < (value as Exclude<ArrayBufferView, DataView> & { length: number }).length
       );
       node.kind = 'view';
-      node.data = [match[0], encode(value.buffer, depth + 1), value.byteOffset, value.byteLength];
+      node.data = [match[0], encode(buffer, depth + 1), value.byteOffset, value.byteLength];
     } else {
       return unsupported(
         'Custom classes, promises, weak collections, and host resources require an explicit serializer'
