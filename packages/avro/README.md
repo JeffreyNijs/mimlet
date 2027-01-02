@@ -24,6 +24,15 @@ its own session-less values, or one `createTestSession()` from `@mimlet/core` to
 build in a test. Defaults are fresh per build, not shared mutable objects. Recursive unions select branches that can
 terminate within the depth budget; impossible required recursion fails clearly.
 
+Replay fingerprints now distinguish positive and negative zero in reachable
+native `int`, `float`, and `double` field defaults, including nested defaults.
+Earlier fingerprints collapsed both signs, even though JavaScript fixture
+values (and floating-point wire bytes) can differ. The new fingerprint domain
+rejects older checkpoints for either sign of an affected schema, for every
+generation profile. Unaffected historical fingerprints are unchanged, including
+`long` defaults (both signs become the same `bigint` zero), bytes, and nulls.
+This is a narrow correction to producer identity, not a checkpoint format change.
+
 ## Representations and validation
 
 Longs are signed 64-bit `bigint` values, with a native low-level long codec so no

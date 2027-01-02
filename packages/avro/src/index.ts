@@ -2,10 +2,10 @@ import type { GenerationSession, SchemaBuilder, SessionKey, StandardSchemaV1 } f
 import { createSchemaBuilder, createSession } from '@mimlet/core';
 import type { Type } from 'avsc';
 import avro from 'avsc';
-import { createHash } from 'node:crypto';
 import { createAvroCodecs } from './codecs.js';
 import { createAvroCopy } from './data.js';
 import { createAvroGenerator } from './generation.js';
+import { avroFingerprint } from './identity.js';
 import type { AvroFixtureOptions, AvroSchema } from './types.js';
 import { createAvroValidation } from './validation.js';
 import { AvroFixtureError, bound, fail, long, record } from './values.js';
@@ -46,7 +46,7 @@ export function avroAdapter(schema: AvroSchema, supplied: AvroFixtureOptions = {
     throw new AvroFixtureError('Avro schema compilation failed', [], { cause });
   }
   const identity = Object.freeze({
-    fingerprint: createHash('sha256').update(JSON.stringify(source)).digest('hex'),
+    fingerprint: avroFingerprint(source, type),
     provider: 'avsc@5.7.9/bigint-wrapped-v1',
     configuration: JSON.stringify({
       profile,
