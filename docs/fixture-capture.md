@@ -6,9 +6,9 @@ with the chosen schema before treating it as application input.
 
 The supported graph contains plain records, null-prototype records, arrays
 (including holes and enumerable custom properties), dates, maps, sets, regular
-expressions, ArrayBuffers, and the standard ES2022 numeric/BigInt views and
-DataView. Cycles, repeated object identities, and shared view backing buffers are
-preserved. Scalars retain `undefined`, big integers, NaN, infinities, and negative
+expressions, fixed-length ArrayBuffers, and the standard ES2022 numeric/BigInt
+views and DataView. Cycles, repeated object identities, and shared view backing
+buffers are preserved. Scalars retain `undefined`, big integers, NaN, infinities, and negative
 zero. RegExp source, flags, and nonnegative integer lastIndex are retained.
 
 ```ts
@@ -26,8 +26,9 @@ const isolated = cloneFixture(fixture); // retains the known input type
 `cloneFixture` creates mutable fixture data; it does not preserve property
 writability, sealing, or freezing. Accessors, non-enumerable/symbol properties,
 custom classes, functions, promises, weak collections, host resources, native
-subclasses, and custom native-object properties are rejected rather than silently
-lost. Such values need an explicit application serializer or clone callback.
+subclasses, resizable or detached ArrayBuffers (including their views), and custom
+native-object properties are rejected rather than silently lost. Such values need
+an explicit application serializer or clone callback.
 Proxies can execute their traps when inspected and are trusted application code.
 
 The decoder has a fixed constructor whitelist. It never evaluates source,

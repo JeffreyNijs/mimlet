@@ -110,6 +110,39 @@ describe('portable fixture capture and cloning', () => {
     }
     assert.notEqual(out.buffer, buffer);
   });
+  it('rejects resizable and detached backing buffers instead of silently losing state', () => {
+    const resizable = new ArrayBuffer(4, { maxByteLength: 8 });
+    const tracking = new Uint8Array(resizable);
+    const fixedLength = new DataView(resizable, 0, 4);
+    const detached = new ArrayBuffer(4);
+    const detachedTyped = new Uint8Array(detached);
+    const detachedView = new DataView(detached);
+    globalThis.structuredClone(detached, { transfer: [detached] });
+    for (const value of [resizable, tracking, fixedLength, detached, detachedTyped, detachedView]) {
+      assert.throws(
+        () => captureFixture(value),
+        (e) => e instanceof FixtureCaptureError && e.code === 'UNSUPPORTED_FIXTURE'
+      );
+    }
+    let calls = 0;
+    const custom = new DataView(new ArrayBuffer(1));
+    Object.defineProperty(custom, 'buffer', {
+      get() {
+        calls++;
+        return resizable;
+      },
+    });
+    assert.throws(
+      () => captureFixture(custom),
+      (e) => e instanceof FixtureCaptureError && e.code === 'UNSUPPORTED_FIXTURE'
+    );
+    assert.equal(calls, 0);
+    const fixed = new ArrayBuffer(0);
+    const out = clone({ fixed, typed: new Uint8Array(fixed), view: new DataView(fixed) });
+    assert.equal(out.fixed.byteLength, 0);
+    assert.equal(out.typed.buffer, out.fixed);
+    assert.equal(out.view.buffer, out.fixed);
+  });
   it('rejects unsupported values instead of evaluating accessors or discarding data', () => {
     let calls = 0;
     const getter = {
