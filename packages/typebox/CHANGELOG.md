@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-beta.10
+
+### Patch Changes
+
+- 2463152: Preserve portable TypeScript declarations across the tested modern TypeBox versions without changing native validation or fixture generation.
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+  - @mimlet/core@0.1.0-beta.10
+
 ## 0.1.0-beta.9
 
 ### Patch Changes

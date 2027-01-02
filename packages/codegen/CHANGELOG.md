@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.0-beta.10
+
+### Patch Changes
+
+- 2463152: Avoid reporting omitted root optional packages as required in `mimlet doctor`. Update the direct semver dependency to 7.8.6.
+- bd44445: Tell CLI users that `--out` needs a directory when it points to a file or a path inside one. The CLI keeps the same exit status and does not print the output path or modify the file.
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+  - @mimlet/core@0.1.0-beta.10
+  - @mimlet/json-schema@0.1.0-beta.10
+  - @mimlet/api@0.1.0-beta.10
+
 ## 0.1.0-beta.9
 
 ### Patch Changes

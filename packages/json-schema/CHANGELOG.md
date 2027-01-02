@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-beta.10
+
+### Patch Changes
+
+- 2463152: Distinguish positive and negative zero when the native schema hints or defaults can affect generation. Existing unambiguous checkpoints retain their supported identity. Affected older ambiguous checkpoint identities fail explicitly rather than silently continuing a different sequence; use the original pinned release for such replays or capture the concrete data.
+- 2463152: Resolve offline references against nested resource IDs and supplied external schema IDs, including legacy tuple and dependency pointer layouts, without reading the network. The original validator remains authoritative. Local preparation caches are separated from earlier versions. Affected historical generation identities that cannot prove equivalent semantics fail explicitly; keep the pinned original provider or captured concrete fixture for those records.
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+- Updated dependencies [2463152]
+  - @mimlet/core@0.1.0-beta.10
+
 ## 0.1.0-beta.9
 
 ### Patch Changes
