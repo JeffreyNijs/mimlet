@@ -29,8 +29,9 @@ import {
   inReference,
   limits,
   locateReference,
+  normalizeId,
   prepare,
-  resolveUri,
+  providerResources,
   SchemaGenerationError,
   SchemaPreparationError,
   unpointer,
@@ -138,6 +139,8 @@ interface ValidatorContext {
   readonly knownFormats: ReadonlySet<string>;
   readonly extensions: ReadonlySet<string>;
   readonly normalizedReferences: ReadonlyMap<string, JsonSchema>;
+  readonly externalResources: ReadonlyMap<string, JsonSchema>;
+  readonly projectionChanged: boolean;
   /** Supplied references that could not be prepared, reported only when the schema uses one. */
   readonly unprepared: ReadonlyMap<string, () => SchemaPreparationError>;
   /** Shared by every preparation with the same context key; compiled schemas are removed. */
@@ -151,8 +154,12 @@ const schemasPerValidator = 32;
 interface Prepared {
   readonly sampling: JsonSchema;
   readonly normalizedReferences: ReadonlyMap<string, JsonSchema>;
+  readonly resources: ReadonlyMap<string, JsonSchema>;
+  readonly anonymousRoot: string | undefined;
   readonly compiled: CompiledValidator;
-  readonly realistic: ReturnType<typeof realisticHints> | undefined;
+  readonly realistic:
+    | (ReturnType<typeof realisticHints> & { resources: ReadonlyMap<string, JsonSchema> })
+    | undefined;
   readonly identity: Readonly<{ fingerprint: string; provider: string; configuration: string }>;
 }
 
@@ -256,8 +263,10 @@ function createValidatorContext(
       },
     });
   }
+  const resolve = validator.opts.uriResolver.resolve.bind(validator.opts.uriResolver);
   const knownFormats = new Set(Object.keys(validator.formats));
   const normalizedReferences = new Map<string, JsonSchema>();
+  let projectionChanged = false;
   // A reference map often holds a whole component set. A reference that cannot be
   // prepared is left out and reported only if the schema actually reaches it.
   const unprepared = new Map<string, () => SchemaPreparationError>();
@@ -269,7 +278,14 @@ function createValidatorContext(
       );
     }
     try {
-      const document = prepare(reference, selected, maximum, knownFormats, extensions);
+      let changed = false;
+      const document = prepare(reference, selected, maximum, knownFormats, extensions, {
+        resolve,
+        retrieval: uri,
+        onProjectionChange: () => {
+          changed = true;
+        },
+      });
       const validation = selected === 'draft-07' ? draft7ValidationSchema(reference) : reference;
       // Ajv registers a schema before rejecting it, so check it first to keep a
       // rejected reference unresolvable instead of half-registered.
@@ -278,13 +294,16 @@ function createValidatorContext(
       }
       validator.addSchema(validation, uri);
       normalizedReferences.set(uri, document);
+      if (changed) {
+        projectionChanged = true;
+      }
     } catch (error) {
       // A new error for every schema that reaches it, also from a shared context.
       const failure = () => inReference(error, uri);
-      unprepared.set(resolveUri(uri, ''), failure);
+      unprepared.set(normalizeId(uri), failure);
       const id = reference && typeof reference === 'object' ? reference.$id : undefined;
       if (typeof id === 'string') {
-        unprepared.set(resolveUri(id, uri), failure);
+        unprepared.set(normalizeId(id), failure);
       }
     }
   }
@@ -293,6 +312,8 @@ function createValidatorContext(
     knownFormats,
     extensions,
     normalizedReferences,
+    externalResources: providerResources(true, normalizedReferences),
+    projectionChanged,
     unprepared,
     shared,
     compiled: 0,
@@ -328,14 +349,18 @@ function compile(
     if (!missing) {
       throw new SchemaPreparationError('Schema compilation failed', '', { cause });
     }
-    const failure = context.unprepared.get(resolveUri(missing.missingSchema, ''));
+    const failure = context.unprepared.get(normalizeId(missing.missingSchema));
     if (failure) {
       throw failure();
     }
-    const location = locateReference(missing.missingRef, [
-      [undefined, source],
-      ...Object.entries(references).filter(([uri]) => context.normalizedReferences.has(uri)),
-    ]);
+    const location = locateReference(
+      missing.missingRef,
+      [
+        [undefined, source],
+        ...Object.entries(references).filter(([uri]) => context.normalizedReferences.has(uri)),
+      ],
+      context.validator.opts.uriResolver.resolve.bind(context.validator.opts.uriResolver)
+    );
     throw new SchemaPreparationError(
       `Unresolved reference ${clipUri(missing.missingRef)}`,
       location?.schemaPath ?? '',
@@ -436,7 +461,34 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
         store.validators.set(contextKey, context);
       }
     }
-    const sampling = prepare(source, selected, maximum, context.knownFormats, context.extensions);
+    const shadowable = [...context.externalResources.values()].some(
+      (schema) => typeof schema === 'object' && schema.$defs !== undefined
+    );
+    // JSF adds fetched definitions to a per-draw fragment registry. Give an anonymous root a
+    // private generation-only identity when those definitions could shadow its local refs.
+    let anonymousRoot: string | undefined;
+    if (
+      shadowable &&
+      typeof source === 'object' &&
+      (typeof source.$id !== 'string' || !normalizeId(source.$id))
+    ) {
+      anonymousRoot = `urn:mimlet:root:${fingerprint({ schema: source, references })}`;
+      // Do not shadow a supplied resource/alias or a declared ID in the original root.
+      const occupied = context.externalResources;
+      const sourceJson = sourceText ?? JSON.stringify(source);
+      while (occupied.has(anonymousRoot) || sourceJson.includes(anonymousRoot)) {
+        anonymousRoot += ':root';
+      }
+    }
+    let projectionChanged = context.projectionChanged;
+    const sampling = prepare(source, selected, maximum, context.knownFormats, context.extensions, {
+      resolve: context.validator.opts.uriResolver.resolve.bind(context.validator.opts.uriResolver),
+      preserveRootFragments: !shadowable,
+      onProjectionChange: () => {
+        projectionChanged = true;
+      },
+      ...(anonymousRoot === undefined ? {} : { anonymousRoot }),
+    });
     let compiled: CompiledValidator;
     try {
       compiled = compile(context, source, references, selected);
@@ -448,10 +500,23 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
         store.validators.delete(contextKey);
       }
     }
-    const realistic =
+    const needsResourceIndex =
+      context.normalizedReferences.size > 0 ||
+      sourceText === undefined ||
+      sourceText.includes('"$id"');
+    const resources = needsResourceIndex
+      ? providerResources(sampling, context.normalizedReferences, anonymousRoot)
+      : context.externalResources;
+    const hints =
       profile === 'realistic' && !provider
-        ? realisticHints(sampling, context.normalizedReferences, maximum)
+        ? realisticHints(sampling, context.normalizedReferences, maximum, anonymousRoot)
         : undefined;
+    const realistic = hints && {
+      ...hints,
+      resources: needsResourceIndex
+        ? providerResources(hints.schema, hints.references, anonymousRoot)
+        : resources,
+    };
     const usesDateTime = `${sourceText ?? JSON.stringify(source)}\n${
       referencesText ?? JSON.stringify(references)
     }`.includes('"date-time"');
@@ -468,6 +533,10 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
         ...(!provider && !customFormats['date-time'] && usesDateTime
           ? { dateTime: 'reference-window-utc-v1' }
           : {}),
+        // Preserve the established identity for unaffected projections (including absolute
+        // refs). If URI/fragment/resource semantics change, reject the old checkpoint rather
+        // than quietly generating a new sequence; the custom provider still sees raw input.
+        ...(!provider && projectionChanged ? { references: 'offline-resource-scopes-v1' } : {}),
         extensions: options.extensionIdentity ?? '',
         keywords: Object.keys(keywords).sort(),
         annotations: annotations.slice().sort(),
@@ -478,6 +547,8 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
     return Object.freeze({
       sampling,
       normalizedReferences: context.normalizedReferences,
+      resources,
+      anonymousRoot,
       compiled,
       realistic,
       identity,
@@ -493,7 +564,15 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
       store.prepared.set(preparedKey, prepared);
     }
   }
-  const { sampling, normalizedReferences, compiled, realistic, identity } = prepared;
+  const {
+    sampling,
+    normalizedReferences,
+    resources,
+    anonymousRoot,
+    compiled,
+    realistic,
+    identity,
+  } = prepared;
   const generators: Record<string, (random: SampleRandom) => string> = {};
   for (const [name, format] of Object.entries(customFormats)) {
     const generate = format.generate;
@@ -561,6 +640,43 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
         realistic && attempt < Math.ceil(maximum.maxAttempts / 2) ? realistic : undefined;
       const examples = hinted !== undefined && attempt < Math.ceil(maximum.maxAttempts / 4);
       try {
+        const boundary = !provider && profile === 'boundary' && attempt === 0;
+        const candidateSchema =
+          hinted?.schema ?? (boundary ? boundaryHints(sampling, maximum, stream) : sampling);
+        const candidateResources =
+          hinted?.resources ??
+          (boundary && resources.size > 0
+            ? providerResources(candidateSchema, normalizedReferences, anonymousRoot)
+            : resources);
+        const refResolver = (uri: string): ProviderSchema => {
+          let result: unknown;
+          if (uri.startsWith('#/')) {
+            // A secondary property-name draw has no root registry of its own. Local
+            // pointers are already decoded and refer to this draw's original root.
+            result = candidateSchema;
+            for (const key of unpointer(uri.slice(1))) {
+              if (!result || typeof result !== 'object' || !Object.hasOwn(result, key)) {
+                result = undefined;
+                break;
+              }
+              result = (result as Record<string, unknown>)[key];
+            }
+          } else if (!uri.startsWith('#')) {
+            // JSF receives the whole document for non-local URI fragments and walks
+            // the JSON Pointer itself. Never fetch, and never guess a document by name.
+            const hash = uri.indexOf('#');
+            result = candidateResources.get(hash < 0 ? uri : uri.slice(0, hash));
+          }
+          if (
+            typeof result !== 'boolean' &&
+            (typeof result !== 'object' || result === null || Array.isArray(result))
+          ) {
+            throw new SchemaPreparationError(`Unresolved reference ${clipUri(uri)}`, '', {
+              missingReference: uri,
+            });
+          }
+          return result as ProviderSchema;
+        };
         const candidate = provider
           ? synchronous(
               provider.generate(
@@ -575,11 +691,8 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
               )
             )
           : generateSync(
-              (hinted
-                ? hinted.schema
-                : profile === 'boundary' && attempt === 0
-                  ? boundaryHints(sampling, maximum, stream)
-                  : sampling) as ProviderSchema,
+              // Keep validation separate from the generation-only resource projection.
+              candidateSchema as ProviderSchema,
               {
                 seed: stream.integer(0, 0xffffffff),
                 maxDepth: maximum.maxValueDepth,
@@ -629,6 +742,7 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
                             maxDepth: maximum.maxValueDepth,
                             maxDefaultItems: 0,
                             formats: generators,
+                            refResolver,
                           }
                         );
                         if (
@@ -658,13 +772,7 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
                   }
                   return output;
                 },
-                refResolver(uri) {
-                  const result = (hinted?.references ?? normalizedReferences).get(uri);
-                  if (result === undefined) {
-                    throw new SchemaPreparationError('Reference was not supplied in memory', '');
-                  }
-                  return result as ProviderSchema;
-                },
+                refResolver,
               }
             );
         const value = copyJson(candidate, maximum, false);

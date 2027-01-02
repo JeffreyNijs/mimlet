@@ -223,6 +223,12 @@ concurrent writers and a way to stay out of browsers. That is not done for now.
 
 `references` is an explicit URI-to-schema dictionary. No remote resolver, network
 request, filesystem reader, or schema-derived executable configuration is installed.
+Relative references and JSON Pointer fragments follow the native validator's resource scope:
+a document's own ID, or its retrieval URI when it has no ID. Nested IDs change that scope.
+Named anchors remain unsupported. If correcting URI or resource scoping changes the built-in
+sampling projection, the replay configuration is versioned so older affected checkpoints fail
+explicitly rather than assume the corrected projection produces the same sequence. Unchanged
+absolute and root-local projections retain their existing replay identity.
 The dictionary can hold more schemas than the root uses, such as a whole OpenAPI
 component set: only the references the schema reaches, directly or through other
 references, are compiled. A reference that cannot be prepared fails the adapter only
