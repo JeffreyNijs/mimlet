@@ -839,7 +839,9 @@ function hasPotentialReference(root: object): boolean {
       if (Object.hasOwn(value, '$ref')) {
         return true;
       }
-      pending.push(...Object.values(value));
+      for (const child of Object.values(value)) {
+        pending.push(child);
+      }
     }
   }
   return false;
@@ -979,9 +981,13 @@ export function legacyReferenceProjection(
     }
     for (const [key, value] of Object.entries(schema)) {
       if (maps.has(key) && key !== '$defs') {
-        pending.push(...Object.values(value as Record<string, JsonSchema>));
+        for (const child of Object.values(value as Record<string, JsonSchema>)) {
+          pending.push(child);
+        }
       } else if (arrays.has(key)) {
-        pending.push(...(value as JsonSchema[]));
+        for (const child of value as JsonSchema[]) {
+          pending.push(child);
+        }
       } else if ((singles.has(key) && key !== 'contentSchema') || key === 'items') {
         pending.push(value as JsonSchema);
       }
