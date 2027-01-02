@@ -536,7 +536,7 @@ describe('shared preparation', () => {
   it('keeps one store per package version on globalThis, also for a module loaded again', async () => {
     expect(packageVersion).toBe(manifest.version);
     const schema = { type: 'integer', minimum: 40, maximum: 40 } as const;
-    const registry = Reflect.get(globalThis, Symbol.for('mimlet.generators.v3')) as Map<
+    const registry = Reflect.get(globalThis, Symbol.for('mimlet.generators.v4')) as Map<
       string,
       unknown
     >;

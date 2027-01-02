@@ -28,6 +28,7 @@ import {
   fingerprint,
   inReference,
   limits,
+  legacyReferenceProjection,
   locateReference,
   normalizeId,
   prepare,
@@ -37,6 +38,7 @@ import {
   SchemaPreparationError,
   unpointer,
   type JsonSchema,
+  type LegacySource,
   type SchemaDialect,
   type SchemaLimits,
 } from './schema.js';
@@ -142,6 +144,9 @@ interface ValidatorContext {
   readonly normalizedReferences: ReadonlyMap<string, JsonSchema>;
   readonly externalResources: ReadonlyMap<string, JsonSchema>;
   readonly projectionChanged: boolean;
+  readonly legacySources: WeakMap<object, LegacySource> | undefined;
+  readonly legacyResourceKeys: ReadonlySet<string>;
+  readonly legacyAmbiguousResources: ReadonlySet<string>;
   /** Supplied references that could not be prepared, reported only when the schema uses one. */
   readonly unprepared: ReadonlyMap<string, () => SchemaPreparationError>;
   /** Shared by every preparation with the same context key; compiled schemas are removed. */
@@ -267,6 +272,17 @@ function createValidatorContext(
   const resolve = validator.opts.uriResolver.resolve.bind(validator.opts.uriResolver);
   const knownFormats = new Set(Object.keys(validator.formats));
   const normalizedReferences = new Map<string, JsonSchema>();
+  const legacySources =
+    selected === 'draft-2020-12' ? undefined : new WeakMap<object, LegacySource>();
+  const legacyResourceOwners = new Map<string, JsonSchema>();
+  const legacyAmbiguousResources = new Set<string>();
+  const noteLegacyResource = (uri: string, schema: JsonSchema): void => {
+    const previous = legacyResourceOwners.get(uri);
+    if (previous !== undefined && previous !== schema) {
+      legacyAmbiguousResources.add(uri);
+    }
+    legacyResourceOwners.set(uri, schema);
+  };
   let projectionChanged = false;
   // A reference map often holds a whole component set. A reference that cannot be
   // prepared is left out and reported only if the schema actually reaches it.
@@ -283,10 +299,15 @@ function createValidatorContext(
       const document = prepare(reference, selected, maximum, knownFormats, extensions, {
         resolve,
         retrieval: uri,
+        ...(legacySources === undefined ? {} : { legacySources }),
         onProjectionChange: () => {
           changed = true;
         },
       });
+      if (legacySources) {
+        // Keep competing keys visible even if native registration rejects a later document.
+        providerResources(true, new Map([[uri, document]]), undefined, noteLegacyResource);
+      }
       const validation = selected === 'draft-07' ? draft7ValidationSchema(reference) : reference;
       // Ajv registers a schema before rejecting it, so check it first to keep a
       // rejected reference unresolvable instead of half-registered.
@@ -308,6 +329,11 @@ function createValidatorContext(
       }
     }
   }
+  for (const uri of unprepared.keys()) {
+    if (legacyResourceOwners.has(uri)) {
+      legacyAmbiguousResources.add(uri);
+    }
+  }
   return {
     validator,
     knownFormats,
@@ -315,6 +341,9 @@ function createValidatorContext(
     normalizedReferences,
     externalResources: providerResources(true, normalizedReferences),
     projectionChanged,
+    legacySources,
+    legacyResourceKeys: new Set(legacyResourceOwners.keys()),
+    legacyAmbiguousResources,
     unprepared,
     shared,
     compiled: 0,
@@ -483,17 +512,27 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
     }
     let rootProjectionChanged = false;
     let rootHasReferences = false;
-    const sampling = prepare(source, selected, maximum, context.knownFormats, context.extensions, {
-      resolve: context.validator.opts.uriResolver.resolve.bind(context.validator.opts.uriResolver),
-      preserveRootFragments: !shadowable,
-      onProjectionChange: () => {
-        rootProjectionChanged = true;
-      },
-      onReference: () => {
-        rootHasReferences = true;
-      },
-      ...(anonymousRoot === undefined ? {} : { anonymousRoot }),
-    });
+    const initialSampling = prepare(
+      source,
+      selected,
+      maximum,
+      context.knownFormats,
+      context.extensions,
+      {
+        resolve: context.validator.opts.uriResolver.resolve.bind(
+          context.validator.opts.uriResolver
+        ),
+        preserveRootFragments: !shadowable,
+        ...(context.legacySources === undefined ? {} : { legacySources: context.legacySources }),
+        onProjectionChange: () => {
+          rootProjectionChanged = true;
+        },
+        onReference: () => {
+          rootHasReferences = true;
+        },
+        ...(anonymousRoot === undefined ? {} : { anonymousRoot }),
+      }
+    );
     let compiled: CompiledValidator;
     try {
       compiled = compile(context, source, references, selected);
@@ -505,16 +544,35 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
         store.validators.delete(contextKey);
       }
     }
+    let legacy: ReturnType<typeof legacyReferenceProjection> | undefined;
+    if (!provider && rootHasReferences && context.legacySources) {
+      const ambiguous = new Set(context.legacyAmbiguousResources);
+      const rootOwners = new Map<string, JsonSchema>();
+      providerResources(initialSampling, new Map(), anonymousRoot, (uri, node) => {
+        const previous = rootOwners.get(uri);
+        if (context.legacyResourceKeys.has(uri) || (previous !== undefined && previous !== node)) {
+          ambiguous.add(uri);
+        }
+        rootOwners.set(uri, node);
+      });
+      legacy = legacyReferenceProjection(
+        initialSampling,
+        context.normalizedReferences,
+        context.legacySources,
+        ambiguous,
+        anonymousRoot
+      );
+    }
+    const sampling = legacy?.root ?? initialSampling;
+    const normalizedReferences = legacy?.documents ?? context.normalizedReferences;
     const needsResourceIndex =
-      context.normalizedReferences.size > 0 ||
-      sourceText === undefined ||
-      sourceText.includes('"$id"');
+      normalizedReferences.size > 0 || sourceText === undefined || sourceText.includes('"$id"');
     const resources = needsResourceIndex
-      ? providerResources(sampling, context.normalizedReferences, anonymousRoot)
+      ? providerResources(sampling, normalizedReferences, anonymousRoot)
       : context.externalResources;
     const hints =
       profile === 'realistic' && !provider
-        ? realisticHints(sampling, context.normalizedReferences, maximum, anonymousRoot)
+        ? realisticHints(sampling, normalizedReferences, maximum, anonymousRoot)
         : undefined;
     const realistic = hints && {
       ...hints,
@@ -529,7 +587,7 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
       source,
       references,
       sampling,
-      context.normalizedReferences,
+      normalizedReferences,
       rootHasReferences,
       provider !== undefined,
       new Set(Object.keys(keywords)),
@@ -554,6 +612,7 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
       ...(!provider && rootHasReferences && (rootProjectionChanged || context.projectionChanged)
         ? { references: 'offline-resource-scopes-v1' }
         : {}),
+      ...(legacy?.changed ? { legacyPointers: 'schema-layout-v1' } : {}),
       extensions: options.extensionIdentity ?? '',
       keywords: Object.keys(keywords).sort(),
       annotations: annotations.slice().sort(),
@@ -573,7 +632,7 @@ export function jsonSchemaAdapter(schema: JsonSchema, options: JsonSchemaOptions
     });
     return Object.freeze({
       sampling,
-      normalizedReferences: context.normalizedReferences,
+      normalizedReferences,
       resources,
       anonymousRoot,
       compiled,
