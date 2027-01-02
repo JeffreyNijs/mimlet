@@ -61,6 +61,13 @@ under the schema's control.
 versioned custom providers use the shared JSON Schema contract. Automatic builders
 prepare generation immediately. Unsupported conversion or exhausted sampling
 raises an error; a factory supplies data for constraints that cannot be synthesized.
+Automatic generation rejects lossy input projections even when an ArkType scope
+configures a custom JSON Schema fallback; use `fromArkTypeFactory()` in that case.
+
+The published `0.1.0-beta.9` artifact predates this strict projection fallback:
+ArkType 2.2.9 and newer may silently discard unsupported native input constraints
+during conversion. For that artifact, stay on the tested 2.2.5–2.2.7 range for
+automatic generation or use explicit factories for affected schemas.
 
 Use `generation().session(seed)` for generator-owned replay identity and keep
 application schema/morph versions in the identity when output depends on opaque
